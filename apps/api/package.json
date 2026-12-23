@@ -1,0 +1,36 @@
+{
+  "name": "@pkim/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "prisma generate && esbuild src/server.ts src/perintah/buat-admin.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:@pkim/shared=../../packages/shared/src/index.ts --outdir=dist --out-extension:.js=.mjs",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "db:migrasi": "prisma migrate dev",
+    "db:contoh": "tsx prisma/seed.ts",
+    "admin:buat": "tsx src/perintah/buat-admin.ts",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@pkim/shared": "*",
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "better-auth": "1.7.31",
+    "express": "5.3.0",
+    "helmet": "9.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/supertest": "7.2.1",
+    "esbuild": "0.28.2",
+    "prisma": "7.10.1",
+    "supertest": "7.3.2",
+    "tsx": "4.23.16",
+    "vitest": "5.1.2"
+  }
+}

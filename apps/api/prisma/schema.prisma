@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Peran {
+  ADMIN
+  DOSEN
+  MAHASISWA
+}
+
+enum JenisSemester {
+  GANJIL
+  GENAP
+}
+
+enum StatusMahasiswa {
+  AKTIF
+  CUTI
+  LULUS
+  KELUAR
+}
+
+
+model User {
+  id            String   @id
+  name          String   // nama tanpa gelar
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  aktif         Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  peran     PeranPengguna[]
+  dosen     Dosen?
+  mahasiswa Mahasiswa?
+  sessions  Session[]
+  accounts  Account[]
+  aktivitas RiwayatAktivitas[]
+}
+
+model PeranPengguna {
+  userId    String
+  peran     Peran
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([userId, peran])
+}
+
+model Dosen {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  nip           String? @unique
+  nidn          String? @unique
+  nuptk         String? @unique
+  gelarDepan    String?
+  gelarBelakang String?
+  telepon       String?
+  user          User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model Mahasiswa {
+  id       String          @id @default(cuid())
+  userId   String          @unique
+  nim      String          @unique
+  angkatan Int
+  status   StatusMahasiswa @default(AKTIF)
+  telepon  String?
+  user     User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model TahunAkademik {
+  id         String     @id @default(cuid())
+  tahunMulai Int        @unique // 2026 tampil sebagai "2026/2027"
+  semester   Semester[]
+}
+
+model Semester {
+  id              String        @id @default(cuid())
+  tahunAkademikId String
+  jenis           JenisSemester
+  tanggalMulai    DateTime      @db.Date
+  tanggalSelesai  DateTime      @db.Date
+  penandaAktif    Boolean?      @unique // hanya true atau null
+  tahunAkademik   TahunAkademik @relation(fields: [tahunAkademikId], references: [id], onDelete: Restrict)
+
+  @@unique([tahunAkademikId, jenis])
+}
+
+model RiwayatAktivitas {
+  id        BigInt   @id @default(autoincrement())
+  pelakuId  String?  // kosong bila dilakukan sistem
+  aksi      String   // contoh: "pengguna.dibuat"
+  objek     String
+  objekId   String?
+  rincian   Json?    // tanpa sandi, token, atau data rahasia
+  createdAt DateTime @default(now())
+  pelaku    User?    @relation(fields: [pelakuId], references: [id], onDelete: Restrict)
+
+  @@index([objek, objekId])
+  @@index([createdAt])
+}
+
+// Tiga tabel berikut mengikuti skema bawaan Better Auth.
+model Session {
+  id        String   @id
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?  @db.Text
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}

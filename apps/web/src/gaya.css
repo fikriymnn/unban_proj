@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "@fontsource/marcellus/latin.css";
+@import "@fontsource-variable/source-sans-3";
+
+/* Biru dan tinta diukur dari logo Universitas Bandung; warna lain turunannya. */
+@theme {
+  --font-sans: "Source Sans 3 Variable", system-ui, sans-serif;
+  --font-judul: "Marcellus", Georgia, serif;
+  --color-biru: #195d9d;
+  --color-biru-tua: #0e2f52;
+  --color-biru-langit: #a9cbea;
+  --color-tinta: #172032;
+  --color-redup: #55617a;
+  --color-garis: #d3dce7;
+  --color-kabut: #eef4fa;
+  --color-bahaya: #a8322d;
+  --color-sukses: #1d6b4f;
+  --radius-kotak: 4px;
+}
+
+@layer base {
+  body { @apply bg-white text-tinta antialiased; font-size: 1.125rem; line-height: 1.5; }
+  h1, h2 { @apply font-judul font-normal text-balance; }
+  h1 { @apply text-3xl leading-tight sm:text-[2.5rem]; }
+  h2 { @apply text-2xl leading-snug; }
+  :focus-visible { @apply outline-3 outline-offset-2 outline-biru; }
+  .bidang-gelap :focus-visible { @apply outline-white; }
+  button, summary { cursor: pointer; }
+  button:disabled { cursor: progress; opacity: 0.65; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+}
+@layer components {
+  .wadah { @apply mx-auto w-full max-w-6xl px-4 sm:px-8; }
+  .tombol { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-kotak px-5 font-semibold whitespace-nowrap transition-colors; }
+  .tombol-utama { @apply bg-biru text-white hover:bg-biru-tua; }
+  .tombol-terang { @apply bg-white text-biru-tua hover:bg-biru-langit; }
+  .tombol-biasa { @apply border border-garis bg-white text-tinta hover:border-biru hover:text-biru; }
+  .tombol-bahaya { @apply border border-bahaya bg-white text-bahaya hover:bg-bahaya hover:text-white; }
+  .isian { @apply block min-h-11 w-full rounded-kotak border border-[#7f8ca3] bg-white px-3 py-2 aria-invalid:border-bahaya; }
+  .tautan { @apply font-semibold text-biru underline underline-offset-4 hover:text-biru-tua; }
+}

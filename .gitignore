@@ -1,0 +1,21 @@
+node_modules/
+dist/
+dist-e2e/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+.DS_Store
+._*
+apps/api/src/generated/
+# Dokumen, unggahan, dan cadangan tidak pernah masuk repo
+/penyimpanan/
+/cadangan/
+*.pkimbak
+*.sql
+!apps/api/prisma/migrations/**/*.sql
