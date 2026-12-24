@@ -26,7 +26,7 @@ Satu tahap selesai bila memenuhi kolom "Selesai bila". Perbarui bagian ini setia
 - `npm run db:migrasi`, `npm run db:contoh`, `npm run admin:buat -- --nama "..." --email ...`
 - PDF surat dibuat LibreOffice lewat `SOFFICE_BIN` di `apps/api/.env`. Bila kosong, surat hanya tersedia dalam Word dan uji PDF dilewati
 - `npm run cadangkan`, `npm run pulihkan -- --database <kosong> --folder <kosong> [--dari luar]` (memakai restic)
-- Rilis: GitHub Actions menguji `main` dan menaruh hasil build di cabang `rilis`, lalu di VPS `pkim perbarui`. Skrip dan konfigurasi server ada di `pasang/`
+- Deploy: push ke `main` → GitHub Actions menguji dan menaruh build di cabang `rilis` → SSH ke VPS → `pkim perbarui`. Skrip dan konfigurasi server ada di `pasang/`. VPS dipakai bersama RMS dan LKI, jangan sentuh milik mereka
 
 ## Pola kode
 

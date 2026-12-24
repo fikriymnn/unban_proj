@@ -1,6 +1,6 @@
 # Menguji dan membangun setiap perubahan di main, lalu menaruh hasilnya di cabang "rilis".
-# VPS mengambil cabang itu dengan `pkim perbarui`. Tidak ada rahasia VPS yang disimpan di GitHub.
-name: Uji dan rilis
+# Setelah itu VPS mengambilnya lewat SSH, sama seperti RMS dan LKI. Kuncinya hanya bisa menjalankan `pkim perbarui`.
+name: Uji, rilis, dan deploy
 on:
   push:
     branches: [main]
@@ -55,3 +55,24 @@ jobs:
           git add -A -f
           git commit -q -m "Rilis $(cat RILIS)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" rilis
+
+  deploy:
+    needs: rilis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {}
+    steps:
+      - name: Deploy ke VPS lewat SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$VPS_HOST" ]; then
+            echo "::warning::VPS_SSH_KEY atau VPS_HOST belum diisi, jadi rilis ini belum dipasang di VPS."
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 root@"$VPS_HOST"
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors https://selmi.fztama.my.id/api/v1/kesehatan

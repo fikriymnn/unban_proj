@@ -122,16 +122,24 @@ CADANGAN_LUAR_RAHASIA=
 ISI
     )
   fi
-  if [ ! -f "$AKAR/rahasia/github" ]; then
-    ssh-keygen -q -t ed25519 -N "" -C "pkim-vps" -f "$AKAR/rahasia/github"
-    echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$AKAR/rahasia/github_dikenal"
+  [ -f "$AKAR/rahasia/github" ] || ssh-keygen -q -t ed25519 -N "" -C "pkim-vps" -f "$AKAR/rahasia/github"
+  echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$AKAR/rahasia/github_dikenal"
+
+  # Kunci untuk GitHub Actions. Hanya bisa menjalankan "pkim perbarui", tidak bisa membuka terminal
+  if [ ! -f "$AKAR/rahasia/actions" ]; then
+    ssh-keygen -q -t ed25519 -N "" -C "pkim-actions" -f "$AKAR/rahasia/actions"
+  fi
+  local izin=${PKIM_IZIN:-/root/.ssh/authorized_keys}
+  mkdir -p "$(dirname "$izin")"; chmod 700 "$(dirname "$izin")"; touch "$izin"; chmod 600 "$izin"
+  if ! grep -qF "$(cut -d' ' -f2 "$AKAR/rahasia/actions.pub")" "$izin"; then
+    [ -z "$(tail -c1 "$izin")" ] || echo >> "$izin"
+    echo "restrict,command=\"$PERINTAH perbarui\" $(cat "$AKAR/rahasia/actions.pub")" >> "$izin"
   fi
 
   tahap "Selesai. Yang perlu Anda lakukan"
-  echo "1. Tambahkan kunci ini di GitHub: Settings > Deploy keys > Add deploy key (Allow write access jangan dicentang)"
-  cat "$AKAR/rahasia/github.pub"
+  echo "1. Pasang rilis pertama: pkim perbarui"
   echo "2. Simpan salinan CADANGAN_KUNCI dari $AKAR/rahasia/cadangan.env di pengelola password, di luar VPS"
-  echo "3. Jalankan: pkim perbarui"
+  echo "3. Isi secret VPS_SSH_KEY di GitHub dengan isi $AKAR/rahasia/actions, supaya push berikutnya terpasang sendiri"
   install -m 755 "$0" "$PERINTAH.baru" && mv -f "$PERINTAH.baru" "$PERINTAH"
 }
 mariadb_bin() {
@@ -141,6 +149,10 @@ mariadb_bin() {
 }
 
 perbarui() {
+  if command -v flock >/dev/null; then
+    exec 9>"$AKAR/rilis/.kunci"
+    flock -w 900 9 || gagal "pemasangan lain masih berjalan"
+  fi
   [ -f "$AKAR/rahasia/api.env" ] || gagal "jalankan pkim siapkan dulu"
   local lama baru sha
   lama=$(readlink "$AKAR/kini" || true)
@@ -213,7 +225,7 @@ status() {
 
 case "${1:-}" in
   siapkan) siapkan ;;
-  perbarui) perbarui "${2:-}" ;;
+  perbarui) perbarui "${2:-}" 2>&1 ;;
   mundur) mundur ;;
   admin) shift; cd "$AKAR/kini/apps/api"; sebagai_pkim node dist/perintah/buat-admin.mjs "$@" ;;
   cadangkan) systemctl start pkim-cadangan && cat "$AKAR/status/cadangan.json" && echo ;;

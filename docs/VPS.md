@@ -48,11 +48,13 @@ Yang belum bisa dicoba dari Mac: LibreOffice di Linux, Nginx milik aaPanel, dan 
 
 ## Alur rilis lewat GitHub
 
-1. Perubahan masuk ke cabang `main` di GitHub.
-2. GitHub Actions (`.github/workflows/rilis.yml`) menjalankan semua uji di Linux dengan MariaDB 10.11, membuat build, lalu menaruh hasilnya di cabang `rilis`. Bila ada uji yang gagal, cabang itu tidak berubah.
-3. Di VPS, `pkim perbarui` mengambil cabang `rilis` dan memasangnya.
+Sama dengan RMS dan LKI, yang memakai VPS yang sama (`38.103.170.99`): push ke `main` → GitHub Actions → SSH ke VPS → skrip deploy.
 
-VPS mengambil dari GitHub memakai deploy key yang hanya bisa membaca repo ini. GitHub tidak menyimpan akses ke VPS. Pembaruan dijalankan dengan sengaja, tidak otomatis, karena bisa mengubah database.
+1. GitHub Actions (`.github/workflows/rilis.yml`) menjalankan semua uji di Linux dengan MariaDB 10.11, membuat build, lalu menaruh hasilnya di cabang `rilis`. Bila ada uji yang gagal, VPS tidak disentuh.
+2. Actions masuk ke VPS lewat SSH. Kuncinya hanya bisa menjalankan `pkim perbarui`, tidak bisa membuka terminal.
+3. VPS mengambil cabang `rilis` dengan deploy key yang hanya bisa membaca repo ini, mencadangkan data, menyesuaikan database, lalu menyalakan rilis baru.
+
+Bedanya dengan LKI dan RMS: build dilakukan di GitHub, bukan di VPS, dan API berjalan lewat systemd, bukan pengelola Node.js aaPanel atau Docker. Alasannya ada di "Pilihan teknis". Jangan menyentuh apa pun milik RMS (`/opt/rms`) dan LKI (`/www/wwwroot/lki_*`), dan jangan mengedit kode langsung di VPS.
 
 | Perintah di VPS | Gunanya |
 | --- | --- |
@@ -68,6 +70,21 @@ Yang sudah selesai dan diuji di Mac: cadangan dan pemulihan dengan restic, perin
 ## Langkah di VPS
 
 Password dan kunci dibuat di VPS dan tidak perlu dikirim ke chat.
+
+### Urutan perintahnya
+
+1. Di VPS, buat deploy key, lalu tambahkan hasilnya di GitHub (Settings → Deploy keys, tanpa izin tulis):
+   `mkdir -p /www/pkim/rahasia && chmod 700 /www/pkim/rahasia && ssh-keygen -q -t ed25519 -N "" -C pkim-vps -f /www/pkim/rahasia/github && cat /www/pkim/rahasia/github.pub`
+2. Di aaPanel, tambahkan website `selmi.fztama.my.id` (PHP: Static) beserta database MySQL-nya, lalu pasang SSL Let's Encrypt.
+3. Di VPS, ambil skripnya, lalu siapkan:
+   `GIT_SSH_COMMAND="ssh -i /www/pkim/rahasia/github -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" git clone --depth 1 -b rilis git@github.com:fikriymnn/unban_proj.git /root/pkim-awal`
+   `bash /root/pkim-awal/pasang/pkim.sh siapkan`
+4. `pkim perbarui`, lalu `pkim status`.
+5. Di aaPanel, Website → Config, sisipkan `include /www/pkim/kini/pasang/nginx.conf;` di dalam blok `server`, sebelum `location` pertama.
+6. `pkim admin --nama "..." --email ... --dosen` untuk akun kaprodi.
+7. Di GitHub, Settings → Secrets and variables → Actions: `VPS_HOST` dan `VPS_SSH_KEY` (isi `/www/pkim/rahasia/actions`). Sejak itu setiap push ke `main` terpasang sendiri.
+
+Bagian di bawah menjelaskan alasan dan pemeriksaan setiap langkah.
 
 ### 1. Periksa keadaan VPS
 
