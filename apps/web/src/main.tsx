@@ -1,92 +1,71 @@
-import type { Peran } from "@pkim/shared";
+import type { DataAwal } from "@pkim/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
 import "./gaya.css";
-import { AturSandi } from "./halaman/auth/atur-sandi.tsx";
-import { Masuk } from "./halaman/auth/masuk.tsx";
-import { Dasbor } from "./halaman/portal/admin/dasbor.tsx";
-import { PenggunaBaru, UbahPengguna } from "./halaman/portal/admin/pengguna-form.tsx";
-import { DaftarPengguna } from "./halaman/portal/admin/pengguna.tsx";
-import { Riwayat } from "./halaman/portal/admin/riwayat.tsx";
-import { TahunAkademik } from "./halaman/portal/admin/tahun-akademik.tsx";
-import { GantiSandi } from "./halaman/portal/akun/ganti-sandi.tsx";
-import { Beranda } from "./halaman/portal/beranda.tsx";
-import { Profil } from "./halaman/portal/profil.tsx";
 import { BerandaPublik } from "./halaman/publik/beranda.tsx";
-import { Halaman, PenyediaKabar } from "./komponen/dasar.tsx";
-import { KerangkaPortal } from "./komponen/kerangka-portal.tsx";
-import { klienData, useAkun } from "./lib/data.ts";
-import { ruangMilik } from "./lib/menu.ts";
+import { Agenda, DaftarBerita, RinciBerita } from "./halaman/publik/berita.tsx";
+import { KepuasanMahasiswa } from "./halaman/publik/kepuasan.tsx";
+import { CekSurat } from "./halaman/publik/cek-surat.tsx";
+import { CaraCek, DaftarDosen, DokumenProdi, Kontak, Kurikulum, ProfilProdi, RinciDosen } from "./halaman/publik/halaman.tsx";
+import { Memuat, PenyediaKabar } from "./komponen/dasar.tsx";
+import { GagalDibuka } from "./komponen/gagal-dibuka.tsx";
+import { KerangkaPublik, TidakDitemukan } from "./komponen/kerangka-publik.tsx";
+import { klienData } from "./lib/data.ts";
 
-function KeRuangSendiri() {
-  const ruang = ruangMilik(useAkun().peran)[0];
-  return ruang ? <Navigate to={ruang.jalur} replace /> : <TidakAda />;
-}
+/*
+ * File ini ikut di-download setiap pengunjung website. Halaman portal ditaruh di portal.tsx, dan
+ * nilai (bukan tipe) dari @pkim/shared jangan di-import dari sini karena membawa seluruh validasinya.
+ */
+const muatPortal = () => import("./portal.tsx");
 
-/** Hanya mengatur tampilan. API tetap memeriksa peran pada setiap permintaan. */
-function KhususPeran({ peran }: { peran: Peran }) {
-  if (useAkun().peran.includes(peran)) return <Outlet />;
-  return (
-    <Halaman judul="Bagian ini bukan untuk akun Anda">
-      <p className="mb-5 text-redup">Bila seharusnya bisa dibuka, minta admin prodi memeriksa peran akun Anda.</p>
-      <Link to="/portal" className="tombol tombol-utama">Kembali ke beranda</Link>
-    </Halaman>
-  );
-}
-function TidakAda() {
-  return (
-    <main>
-      <Halaman judul="Halaman tidak ditemukan">
-        <Link to="/" className="tautan">Kembali ke beranda</Link>
-      </Halaman>
-    </main>
-  );
-}
+// Data yang disisipkan server ke halaman ini, supaya isinya tampil tanpa menunggu permintaan kedua
+const awal = document.getElementById("data-awal")?.textContent;
+if (awal) for (const { kunci, isi } of JSON.parse(awal) as DataAwal) klienData.setQueryData(["website", ...kunci], isi);
 
-const router = createBrowserRouter([
-  { path: "/", element: <BerandaPublik /> },
-  { path: "/login", element: <Masuk /> },
-  { path: "/atur-password", element: <AturSandi /> },
+const router = createBrowserRouter(
+  [
+    {
+      errorElement: <GagalDibuka />,
+      hydrateFallbackElement: <div className="wadah"><Memuat /></div>,
+      children: [
+        {
+          element: <KerangkaPublik />,
+          children: [
+            { path: "/", element: <BerandaPublik /> },
+            { path: "/profil/:alamat?", element: <ProfilProdi /> },
+            { path: "/dosen", element: <DaftarDosen /> },
+            { path: "/dosen/:alamat", element: <RinciDosen /> },
+            { path: "/kurikulum", element: <Kurikulum /> },
+            { path: "/dokumen", element: <DokumenProdi /> },
+            { path: "/kontak", element: <Kontak /> },
+            { path: "/cek", element: <CaraCek /> },
+            { path: "/berita", element: <DaftarBerita /> },
+            { path: "/berita/:alamat", element: <RinciBerita /> },
+            { path: "/kepuasan-mahasiswa", element: <KepuasanMahasiswa /> },
+            { path: "/agenda", element: <Agenda /> },
+            { path: "*", element: <TidakDitemukan /> },
+          ],
+        },
+        {
+          path: "/login",
+          lazy: async () => {
+            void muatPortal(); // selagi orang mengetik password
+            return { Component: (await import("./halaman/auth/masuk.tsx")).Masuk };
+          },
+        },
+        { path: "/atur-password", lazy: async () => ({ Component: (await import("./halaman/auth/atur-sandi.tsx")).AturSandi }) },
+        { path: "/cek/:kode", element: <CekSurat /> },
+      ],
+    },
+  ],
   {
-    path: "/portal",
-    element: <KerangkaPortal />,
-    children: [
-      { index: true, element: <KeRuangSendiri /> },
-      { path: "akun", element: <GantiSandi /> },
-      {
-        path: "admin",
-        element: <KhususPeran peran="ADMIN" />,
-        children: [
-          { index: true, element: <Dasbor /> },
-          { path: "pengguna", element: <DaftarPengguna /> },
-          { path: "pengguna/baru", element: <PenggunaBaru /> },
-          { path: "pengguna/:id", element: <UbahPengguna /> },
-          { path: "tahun-akademik", element: <TahunAkademik /> },
-          { path: "riwayat", element: <Riwayat /> },
-        ],
-      },
-      {
-        path: "dosen",
-        element: <KhususPeran peran="DOSEN" />,
-        children: [
-          { index: true, element: <Beranda bagian="dosen" /> },
-          { path: "profil", element: <Profil bagian="dosen" /> },
-        ],
-      },
-      {
-        path: "mahasiswa",
-        element: <KhususPeran peran="MAHASISWA" />,
-        children: [
-          { index: true, element: <Beranda bagian="mahasiswa" /> },
-          { path: "profil", element: <Profil bagian="mahasiswa" /> },
-        ],
-      },
-    ],
+    async patchRoutesOnNavigation({ path, patch }) {
+      if (path === "/portal" || path.startsWith("/portal/")) patch(null, [{ errorElement: <GagalDibuka />, children: [(await muatPortal()).rutePortal] }]);
+    },
   },
-  { path: "*", element: <TidakAda /> },
-]);
+);
 
 createRoot(document.getElementById("akar")!).render(
   <StrictMode>

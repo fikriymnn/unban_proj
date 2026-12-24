@@ -1,0 +1,57 @@
+# Menguji dan membangun setiap perubahan di main, lalu menaruh hasilnya di cabang "rilis".
+# VPS mengambil cabang itu dengan `pkim perbarui`. Tidak ada rahasia VPS yang disimpan di GitHub.
+name: Uji dan rilis
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: rilis
+permissions:
+  contents: write
+
+jobs:
+  rilis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: pkim_test
+          MARIADB_USER: pkim
+          MARIADB_PASSWORD: hanya-uji
+          MARIADB_ROOT_PASSWORD: hanya-uji
+        ports: ["3306:3306"]
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+      - run: npm ci
+      - name: Pengaturan uji
+        run: |
+          cat > apps/api/.env <<ISI
+          NODE_ENV=development
+          APP_URL=http://localhost:5173
+          DATABASE_URL=mysql://pkim:hanya-uji@127.0.0.1:3306/pkim_test
+          TEST_DATABASE_URL=mysql://pkim:hanya-uji@127.0.0.1:3306/pkim_test
+          BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+          STORAGE_DIR=$RUNNER_TEMP/berkas
+          CONTOH_SANDI=contoh-hanya-uji-2027
+          ISI
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run build
+      - name: Kirim ke cabang rilis
+        run: |
+          node scripts/susun-rilis.mjs "$RUNNER_TEMP/rilis" "$(date -u +%Y-%m-%d)-${GITHUB_SHA::7}"
+          cd "$RUNNER_TEMP/rilis"
+          git init -q -b rilis
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -f
+          git commit -q -m "Rilis $(cat RILIS)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" rilis

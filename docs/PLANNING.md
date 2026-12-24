@@ -31,7 +31,7 @@ Menu yang tampil mengikuti peran, sehingga mahasiswa dan dosen hanya melihat yan
 | Halaman publik | Beranda · Profil (visi keilmuan, sejarah, struktur, akreditasi) · Dosen · Kurikulum · Berita dan agenda · Dokumen publik · Cek keaslian surat · Kontak |
 | Portal mahasiswa | Beranda · Profil saya · Ajukan surat · RPS mata kuliah · Kuesioner |
 | Portal dosen | Beranda (tugas yang belum lengkap) · Profil saya · Pengajaran · Penelitian · PkM · Penunjang · Ajukan surat · Hasil evaluasi |
-| Admin kaprodi | Dashboard · Arsip prodi · Persuratan · Akreditasi · Evaluasi · Dosen dan mahasiswa · Berita dan halaman · Pengaturan |
+| Admin kaprodi | Dashboard · Arsip prodi · Persuratan · Akreditasi (bukti, kuesioner, ekspor) · Anggota · Website · Pengaturan |
 
 Dashboard kaprodi menjawab tiga hal begitu dibuka: surat yang menunggu persetujuan, dokumen dosen yang belum masuk semester ini, dan kriteria akreditasi yang buktinya masih kosong.
 

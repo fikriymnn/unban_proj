@@ -11,6 +11,11 @@ const KOLOM_UNIK: [pola: string, isian: string, pesan: string][] = [
   ["Dosen_nidn_key", "dosen.nidn", "NIDN ini sudah terdaftar"],
   ["Dosen_nuptk_key", "dosen.nuptk", "NUPTK ini sudah terdaftar"],
   ["TahunAkademik_tahunMulai_key", "tahunMulai", "Tahun akademik ini sudah ada"],
+  ["MataKuliah_kode_key", "kode", "Kode mata kuliah ini sudah dipakai"],
+  ["Kelas_mataKuliahId_semesterId_nama_key", "nama", "Kelas dengan nama ini sudah ada di semester yang sama"],
+  ["JenisDokumen_modul_nama_key", "nama", "Jenis dokumen ini sudah ada"],
+  ["JenisSurat_nama_key", "nama", "Jenis surat ini sudah ada"],
+  ["JenisSurat_kode_key", "kode", "Kode ini sudah dipakai jenis surat lain"],
 ];
 
 function keGalatAplikasi(err: unknown): GalatAplikasi | null {
@@ -38,7 +43,7 @@ export const tanganiGalat: ErrorRequestHandler = (err, req, res, next) => {
   const galat = keGalatAplikasi(err);
   if (!galat) console.error(`${req.method} ${req.path}`, err);
   const isi: GalatApi = galat
-    ? { kode: galat.kode, pesan: galat.message, ...(galat.isian && { isian: galat.isian }) }
+    ? { kode: galat.kode, pesan: galat.message, ...(galat.isian && { isian: galat.isian }), ...galat.tambahan }
     : { kode: "GALAT_SERVER", pesan: "Terjadi gangguan di server. Coba lagi beberapa saat." };
   res.status(galat?.status ?? 500).json(isi);
 };

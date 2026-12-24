@@ -1,8 +1,12 @@
 import { namaLengkap } from "@pkim/shared";
 import { ChevronDown, KeyRound, LogOut, Menu, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { api } from "../lib/api.ts";
+import { opsiAntrean } from "../lib/arsip.ts";
+import { menungguDiperiksa, opsiSemuaBerita } from "../lib/berita.ts";
+import { opsiSuratMenunggu } from "../lib/surat.ts";
 import { klienData, useSaya } from "../lib/data.ts";
 import { type Ruang, ruangMilik } from "../lib/menu.ts";
 import { GagalMemuat, Identitas, Memuat, useKabar } from "./dasar.tsx";
@@ -31,6 +35,11 @@ export function KerangkaPortal() {
   // Menu terikat pada halaman tempat ia dibuka, jadi tertutup sendiri setelah berpindah
   const [terbukaDi, setTerbukaDi] = useState<{ menu: "utama" | "akun"; jalur: string } | null>(null);
   const kabar = useKabar();
+  const diAdmin = !!saya?.peran.includes("ADMIN") && pathname.startsWith("/portal/admin");
+  const dokumenMenunggu = useQuery({ ...opsiAntrean, enabled: diAdmin }).data?.length ?? 0;
+  const beritaMenunggu = menungguDiperiksa(useQuery({ ...opsiSemuaBerita, enabled: diAdmin }).data ?? []).length;
+  const menunggu = dokumenMenunggu + beritaMenunggu + (useQuery({ ...opsiSuratMenunggu, enabled: diAdmin }).data?.length ?? 0);
+  const labelMenu = (label: string, ke: string) => (ke === opsiAntrean.halaman && menunggu ? `${label} (${menunggu})` : label);
 
   if (isPending) return <main className="wadah"><Memuat /></main>;
   if (saya === undefined) return <main className="wadah"><GagalMemuat galat={error!} ulangi={() => void refetch()} /></main>;
@@ -63,10 +72,10 @@ export function KerangkaPortal() {
   return (
     <div className="min-h-dvh" onKeyDown={(e) => e.key === "Escape" && setTerbukaDi(null)}>
       <a href="#isi" className="sr-only z-50 bg-white p-3 focus:not-sr-only focus:fixed">Langsung ke isi</a>
-      <header>
+      <header className="print:hidden">
         <div className="wadah flex min-h-20 items-center justify-between gap-6 py-3">
           <Link to="/portal"><Identitas /></Link>
-          <div className="hidden items-center gap-6 lg:flex">
+          <div className="hidden items-center gap-6 xl:flex">
             <PindahRuang milik={milik} tampil={tampil} />
             <div
               className="relative"
@@ -85,33 +94,33 @@ export function KerangkaPortal() {
               )}
             </div>
           </div>
-          <button className="tombol tombol-biasa px-3! lg:hidden" aria-expanded={terbuka("utama")} aria-controls="menu-ponsel" onClick={() => alih("utama")}>
+          <button className="tombol tombol-biasa px-3! xl:hidden" aria-expanded={terbuka("utama")} aria-controls="menu-ponsel" onClick={() => alih("utama")}>
             {terbuka("utama") ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
             {terbuka("utama") ? "Tutup" : "Menu"}
           </button>
         </div>
 
-        <nav aria-label={tampil?.nama ?? "Menu"} className="bidang-gelap hidden border-b border-white/15 bg-biru-tua text-white lg:block">
-          <ul className="wadah flex gap-8">
+        <nav aria-label={tampil?.nama ?? "Menu"} className="bidang-gelap hidden border-b border-white/15 bg-biru-tua text-white xl:block">
+          <ul className="wadah flex gap-5 whitespace-nowrap">
             {tampil?.menu.map(({ ke, label }) => (
               <li key={ke}>
                 <NavLink to={ke} end={ke === tampil.jalur} className={({ isActive }) =>
                   `flex min-h-13 items-center border-b-4 pt-1 ${isActive ? "border-white font-semibold" : "border-transparent text-biru-langit hover:border-biru-langit hover:text-white"}`}>
-                  {label}
+                  {labelMenu(label, ke)}
                 </NavLink>
               </li>
             ))}
           </ul>
         </nav>
 
-        <div id="menu-ponsel" hidden={!terbuka("utama")} className="border-t border-garis pb-4 lg:hidden">
+        <div id="menu-ponsel" hidden={!terbuka("utama")} className="border-t border-garis pb-4 xl:hidden">
           <div className="wadah space-y-4 pt-4">
             <PindahRuang milik={milik} tampil={tampil} />
             <nav aria-label={tampil?.nama ?? "Menu"}>
               {tampil?.menu.map(({ ke, label, ikon: Ikon }) => (
                 <NavLink key={ke} to={ke} end={ke === tampil.jalur} className={({ isActive }) =>
                   `flex min-h-12 items-center gap-3 rounded-kotak px-3 ${isActive ? "bg-biru font-semibold text-white" : "hover:bg-kabut"}`}>
-                  <Ikon aria-hidden className="size-5 shrink-0" />{label}
+                  <Ikon aria-hidden className="size-5 shrink-0" />{labelMenu(label, ke)}
                 </NavLink>
               ))}
             </nav>

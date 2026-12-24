@@ -1,5 +1,6 @@
 import type { SemesterRingkas } from "@pkim/shared";
-import { namaSemester, tanggal } from "../lib/format.ts";
+import { tanggal } from "../lib/format.ts";
+import { namaSemester } from "../lib/semester.ts";
 
 const MINGGU = 7 * 86_400_000;
 

@@ -1,4 +1,12 @@
 import { z } from "zod";
+import type { DokumenSama } from "./arsip.ts";
+
+export * from "./arsip.ts";
+export * from "./evaluasi.ts";
+export * from "./akreditasi.ts";
+export * from "./kegiatan.ts";
+export * from "./surat.ts";
+export * from "./website.ts";
 
 export const DAFTAR_PERAN = ["ADMIN", "DOSEN", "MAHASISWA"] as const;
 export type Peran = (typeof DAFTAR_PERAN)[number];
@@ -153,6 +161,8 @@ export interface TautanSandi {
   tautan: string;
   berlakuSampai: string;
 }
+/** `terlambat` bila yang terakhir berhasil sudah lebih dari 26 jam. */
+export interface KeadaanCadangan { terakhir: string | null; luar: string | null; terlambat: boolean; luarTerlambat: boolean }
 export interface CatatanRiwayat {
   id: string;
   aksi: string;
@@ -167,6 +177,7 @@ export interface GalatApi {
   pesan: string;
   /** Pesan per isian, kuncinya jalur seperti "mahasiswa.nim". */
   isian?: Record<string, string>;
+  dokumenSama?: DokumenSama;
 }
 
 export const namaLengkap = (nama: string, dosen: Pick<DataDosen, "gelarDepan" | "gelarBelakang"> | null) =>

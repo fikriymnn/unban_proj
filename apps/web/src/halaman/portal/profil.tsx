@@ -2,6 +2,7 @@ import { LABEL_STATUS_MAHASISWA, namaLengkap, type Saya } from "@pkim/shared";
 import type { ReactNode } from "react";
 import { Formulir, Halaman, Isian, useKabar } from "../../komponen/dasar.tsx";
 import { ambilBagian, IsianDosen } from "../../komponen/isian-dosen.tsx";
+import { ProfilPublik } from "../../komponen/profil-publik.tsx";
 import { api } from "../../lib/api.ts";
 import { klienData, useAkun } from "../../lib/data.ts";
 
@@ -40,6 +41,7 @@ export function Profil({ bagian }: { bagian: "dosen" | "mahasiswa" }) {
             ? <IsianDosen data={saya.dosen} />
             : <Isian label="Telepon" name="mahasiswa.telepon" type="tel" autoComplete="tel" defaultValue={m?.telepon ?? ""} />}
         </Formulir>
+        {bagian === "dosen" && <ProfilPublik />}
       </div>
     </Halaman>
   );

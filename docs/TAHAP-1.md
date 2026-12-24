@@ -182,19 +182,23 @@ Aturannya:
 - Menonaktifkan akun atau mengatur ulang sandi mencabut semua sesinya.
 - Admin terakhir tidak bisa dinonaktifkan atau dicabut perannya.
 
-## Pemasangan di VPS dengan RAM terbatas
+## Pemasangan di VPS
 
-Kondisi 24 Desember 2026: 2 vCPU, RAM 1,9 GB (tersedia 598 MB), swap 3 GB (terpakai 835 MB), sisa disk 16 GB, klien MariaDB 10.11.10.
+Layanan surat memerlukan LibreOffice dan beberapa pengaturan tambahan, lihat catatan pemasangan di `docs/TAHAP-3.md`.
+
+Kondisi setelah upgrade, dicek 24 Desember 2026: 4 core, RAM 3,9 GB (tersedia 2,1 GB), swap 3 GB (terpakai 776 MB), disk 97 GB (sisa 74 GB).
+
+Sebelum upgrade: 2 vCPU, RAM 1,9 GB (tersedia 598 MB), swap 3 GB (terpakai 835 MB), sisa disk 16 GB, klien MariaDB 10.11.10.
 
 - Web di-build di laptop atau CI. Hasilnya disajikan langsung oleh Nginx.
 - Express dijalankan lewat pengelola Node.js di aaPanel, tanpa Docker, dengan batas memori.
 - Pakai MariaDB yang sudah ada di VPS, dengan database dan pengguna terpisah dari aplikasi lain.
 - Swap yang ada sudah cukup sebagai pengaman lonjakan. Sebelum dan sesudah pemasangan, periksa `vmstat 1` supaya server tidak terus-menerus memakai swap.
-- Konversi Word ke PDF di Tahap 3 diuji pemakaian memorinya dulu dan dijalankan satu per satu. Rencanakan RAM 4 GB sebelum tahap itu.
+- Konversi Word ke PDF di Tahap 3 diuji pemakaian memorinya dulu dan dijalankan satu per satu.
 
 - Prisma CLI 7 membawa dua paket dengan peringatan `npm audit` (`mysql2`, `effect`). API tidak memakainya saat berjalan. Pantau rilis Prisma 7 berikutnya.
 - `CADANGAN_KUNCI` disimpan juga di luar VPS. Tanpa kunci itu cadangan tidak bisa dibuka.
-- Tiap cadangan memuat seluruh folder unggahan. Setelah arsip membesar di Tahap 2, tinjau lagi masa simpan 14 hari dan sisa disk.
+- Rencana pemasangan yang berlaku sekarang ada di `VPS.md`.
 
 ## Urutan kerja
 

@@ -1,6 +1,6 @@
 import type { SemesterRingkas, TahunAkademikRinci, skemaRentang, skemaTahunAkademik } from "@pkim/shared";
 import type { z } from "zod";
-import { db } from "../db.ts";
+import { db, type Transaksi } from "../db.ts";
 import { GalatAplikasi, tidakDitemukan } from "../galat.ts";
 import type { Semester } from "../generated/prisma/client.ts";
 import { catat } from "./riwayat.ts";
@@ -8,7 +8,7 @@ import { catat } from "./riwayat.ts";
 const tanggal = (d: Date) => d.toISOString().slice(0, 10);
 const keTanggal = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
-const ringkas = (s: Semester, tahunMulai: number): SemesterRingkas => ({
+export const semesterRingkas = (s: Semester, tahunMulai: number): SemesterRingkas => ({
   id: s.id,
   jenis: s.jenis,
   tahunMulai,
@@ -17,9 +17,15 @@ const ringkas = (s: Semester, tahunMulai: number): SemesterRingkas => ({
   aktif: s.penandaAktif === true,
 });
 
-export async function semesterAktif(): Promise<SemesterRingkas | null> {
-  const s = await db.semester.findUnique({ where: { penandaAktif: true }, include: { tahunAkademik: true } });
-  return s && ringkas(s, s.tahunAkademik.tahunMulai);
+/** Di dalam transaksi, kirim `tx`. Koneksi kedua bisa membuat persetujuan yang bersamaan saling menunggu. */
+export async function semesterAktif(tx: Transaksi = db): Promise<SemesterRingkas | null> {
+  const s = await tx.semester.findUnique({ where: { penandaAktif: true }, include: { tahunAkademik: true } });
+  return s && semesterRingkas(s, s.tahunAkademik.tahunMulai);
+}
+
+export async function daftarSemester(): Promise<SemesterRingkas[]> {
+  const daftar = await db.semester.findMany({ include: { tahunAkademik: true }, orderBy: { tanggalMulai: "desc" } });
+  return daftar.map((s) => semesterRingkas(s, s.tahunAkademik.tahunMulai));
 }
 
 export async function daftarTahunAkademik(): Promise<TahunAkademikRinci[]> {
@@ -30,7 +36,7 @@ export async function daftarTahunAkademik(): Promise<TahunAkademikRinci[]> {
   return daftar.map((t) => ({
     id: t.id,
     tahunMulai: t.tahunMulai,
-    semester: t.semester.map((s) => ringkas(s, t.tahunMulai)),
+    semester: t.semester.map((s) => semesterRingkas(s, t.tahunMulai)),
   }));
 }
 
@@ -57,7 +63,7 @@ export async function buatTahunAkademik(pelakuId: string, data: z.infer<typeof s
   });
 }
 
-const namaSemester = (s: Semester & { tahunAkademik: { tahunMulai: number } }) =>
+export const namaSemester = (s: Semester & { tahunAkademik: { tahunMulai: number } }) =>
   `${s.jenis === "GANJIL" ? "Ganjil" : "Genap"} ${s.tahunAkademik.tahunMulai}/${s.tahunAkademik.tahunMulai + 1}`;
 
 export async function ubahSemester(pelakuId: string, id: string, data: z.infer<typeof skemaRentang>) {

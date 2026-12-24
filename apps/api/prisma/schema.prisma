@@ -25,10 +25,9 @@ enum StatusMahasiswa {
   KELUAR
 }
 
-
 model User {
   id            String   @id
-  name          String   // nama tanpa gelar
+  name          String // nama tanpa gelar
   email         String   @unique
   emailVerified Boolean  @default(false)
   image         String?
@@ -42,6 +41,24 @@ model User {
   sessions  Session[]
   accounts  Account[]
   aktivitas RiwayatAktivitas[]
+
+  dokumen        Dokumen[]      @relation("Pemilik")
+  dokumenDibuang Dokumen[]      @relation("Pembuang")
+  versiDiupload  VersiDokumen[] @relation("Pengupload")
+  versiDiperiksa VersiDokumen[] @relation("Pemeriksa")
+
+  suratDiajukan  Surat[]         @relation("Pemohon")
+  suratDisetujui Surat[]         @relation("Penyetuju")
+  suratUntuk     SuratUntuk[]
+  template       TemplateSurat[]
+  fileSurat      FileSurat[]
+
+  suratMasuk     SuratMasuk[]     @relation("Pencatat")
+  masukDibuang   SuratMasuk[]     @relation("PembuangMasuk")
+  fileSuratMasuk FileSuratMasuk[]
+  gambar         Gambar[]
+  berita         Berita[]         @relation("Penulis")
+  beritaDibuang  Berita[]         @relation("PembuangBerita")
 }
 
 model PeranPengguna {
@@ -54,25 +71,33 @@ model PeranPengguna {
 }
 
 model Dosen {
-  id            String  @id @default(cuid())
-  userId        String  @unique
-  nip           String? @unique
-  nidn          String? @unique
-  nuptk         String? @unique
+  id            String             @id @default(cuid())
+  userId        String             @unique
+  nip           String?            @unique
+  nidn          String?            @unique
+  nuptk         String?            @unique
   gelarDepan    String?
   gelarBelakang String?
   telepon       String?
-  user          User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user          User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  kelas         PengampuKelas[]
+  kegiatan      AnggotaDosen[]
+  dokumen       DokumenDosen[]
+  profilPublik  ProfilPublik?
+  jawaban       JawabanKuesioner[]
 }
 
 model Mahasiswa {
-  id       String          @id @default(cuid())
-  userId   String          @unique
-  nim      String          @unique
-  angkatan Int
-  status   StatusMahasiswa @default(AKTIF)
-  telepon  String?
-  user     User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  id        String               @id @default(cuid())
+  userId    String               @unique
+  nim       String               @unique
+  angkatan  Int
+  status    StatusMahasiswa      @default(AKTIF)
+  telepon   String?
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  kegiatan  AnggotaMahasiswa[]
+  kelas     PesertaKelas[]
+  pengisian PengisianKuesioner[]
 }
 
 model TahunAkademik {
@@ -82,24 +107,27 @@ model TahunAkademik {
 }
 
 model Semester {
-  id              String        @id @default(cuid())
+  id              String            @id @default(cuid())
   tahunAkademikId String
   jenis           JenisSemester
-  tanggalMulai    DateTime      @db.Date
-  tanggalSelesai  DateTime      @db.Date
-  penandaAktif    Boolean?      @unique // hanya true atau null
-  tahunAkademik   TahunAkademik @relation(fields: [tahunAkademikId], references: [id], onDelete: Restrict)
+  tanggalMulai    DateTime          @db.Date
+  tanggalSelesai  DateTime          @db.Date
+  penandaAktif    Boolean?          @unique // hanya true atau null
+  tahunAkademik   TahunAkademik     @relation(fields: [tahunAkademikId], references: [id], onDelete: Restrict)
+  kelas           Kelas[]
+  dokumen         Dokumen[]
+  kuesioner       PeriodeKuesioner?
 
   @@unique([tahunAkademikId, jenis])
 }
 
 model RiwayatAktivitas {
   id        BigInt   @id @default(autoincrement())
-  pelakuId  String?  // kosong bila dilakukan sistem
-  aksi      String   // contoh: "pengguna.dibuat"
+  pelakuId  String? // kosong bila dilakukan sistem
+  aksi      String // contoh: "pengguna.dibuat"
   objek     String
   objekId   String?
-  rincian   Json?    // tanpa sandi, token, atau data rahasia
+  rincian   Json? // tanpa sandi, token, atau data rahasia
   createdAt DateTime @default(now())
   pelaku    User?    @relation(fields: [pelakuId], references: [id], onDelete: Restrict)
 
@@ -151,4 +179,749 @@ model Verification {
   updatedAt  DateTime @updatedAt
 
   @@index([identifier])
+}
+
+// Tahap 2: perkuliahan dan arsip dokumen
+
+enum TingkatAkses {
+  PUBLIK
+  INTERNAL
+  RAHASIA
+}
+
+/// Menentukan di mana sebuah jenis dokumen dipakai, dan siapa yang mengelolanya.
+enum ModulDokumen {
+  KELAS
+  PENELITIAN
+  PKM
+  DOSEN
+  PRODI
+}
+
+enum StatusVersi {
+  DRAF
+  DIAJUKAN
+  TERVERIFIKASI
+  DIKEMBALIKAN
+}
+
+model MataKuliah {
+  id            String  @id @default(cuid())
+  kode          String  @unique
+  nama          String
+  sks           Int
+  semesterKe    Int
+  /// Tidak ditampilkan di kurikulum website
+  disembunyikan Boolean @default(false)
+  kelas         Kelas[]
+}
+
+model Kelas {
+  id                 String             @id @default(cuid())
+  mataKuliahId       String
+  semesterId         String
+  nama               String // "A", "B", atau "Reguler"
+  mataKuliah         MataKuliah         @relation(fields: [mataKuliahId], references: [id], onDelete: Restrict)
+  semester           Semester           @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  pengampu           PengampuKelas[]
+  dokumen            DokumenKelas[]
+  peserta            PesertaKelas[]
+  jawaban            JawabanKuesioner[]
+  nilaiDiumumkanPada DateTime? // ditandai kaprodi bila nilainya diumumkan di luar portal
+
+  @@unique([mataKuliahId, semesterId, nama])
+}
+
+model PengampuKelas {
+  kelasId String
+  dosenId String
+  kelas   Kelas  @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  dosen   Dosen  @relation(fields: [dosenId], references: [id], onDelete: Restrict)
+
+  @@id([kelasId, dosenId])
+}
+
+model KriteriaAkreditasi {
+  nomor   Int                @id
+  nama    String
+  jenis   JenisKriteria[]
+  dokumen DokumenKriteria[]
+  elemen  ElemenAkreditasi[]
+}
+
+model JenisDokumen {
+  id                String          @id @default(cuid())
+  modul             ModulDokumen    @default(KELAS)
+  nama              String
+  urutan            Int             @default(100)
+  daftarPeriksa     Boolean         @default(false) // wajib ada di setiap kelas
+  aksesBawaan       TingkatAkses    @default(INTERNAL)
+  perSemester       Boolean         @default(false) // BKD, notulen, dan sejenisnya: semesternya wajib diisi
+  selaluRahasia     Boolean         @default(false) // sekali dikunci, tidak bisa dibuka lagi
+  terlihatMahasiswa Boolean         @default(false) // versi terverifikasi bisa dibuka mahasiswa
+  aktif             Boolean         @default(true)
+  publikasi         Boolean         @default(false) // punya isian jenis media dan tahun terbit, untuk Tabel 29 DKPS
+  kriteria          JenisKriteria[]
+  elemen            JenisElemen[]
+  dokumen           Dokumen[]
+  arsipSurat        ArsipSurat[]
+
+  @@unique([modul, nama])
+}
+
+model JenisKriteria {
+  jenisId       String
+  kriteriaNomor Int
+  jenis         JenisDokumen       @relation(fields: [jenisId], references: [id], onDelete: Cascade)
+  kriteria      KriteriaAkreditasi @relation(fields: [kriteriaNomor], references: [nomor], onDelete: Restrict)
+
+  @@id([jenisId, kriteriaNomor])
+}
+
+model Dokumen {
+  id             String            @id @default(cuid())
+  judul          String
+  jenisId        String
+  pemilikId      String
+  semesterId     String? // hanya untuk dokumen dosen dan prodi; dokumen kelas mengikuti kelasnya
+  tautan         String?           @db.VarChar(500) // DOI publikasi atau link video, selalu http(s)
+  akses          TingkatAkses
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  dihapusPada    DateTime? // terisi berarti di tempat sampah
+  dihapusOlehId  String?
+  mediaPublikasi MediaPublikasi?
+  tahunTerbit    Int? // 2026 berarti tahun akademik 2026/2027
+  suratId        String?           @unique // terisi bila berasal dari surat yang terbit; filenya mengikuti surat itu
+  jenis          JenisDokumen      @relation(fields: [jenisId], references: [id], onDelete: Restrict)
+  pemilik        User              @relation("Pemilik", fields: [pemilikId], references: [id], onDelete: Restrict)
+  dihapusOleh    User?             @relation("Pembuang", fields: [dihapusOlehId], references: [id], onDelete: Restrict)
+  semester       Semester?         @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  surat          Surat?            @relation(fields: [suratId], references: [id], onDelete: Restrict)
+  kegiatan       DokumenKegiatan[]
+  dosen          DokumenDosen[]
+  versi          VersiDokumen[]
+  kelas          DokumenKelas[]
+  kriteria       DokumenKriteria[]
+  elemen         DokumenElemen[]
+
+  @@index([dihapusPada, updatedAt])
+}
+
+model VersiDokumen {
+  id             String      @id @default(cuid())
+  dokumenId      String
+  nomor          Int
+  penandaTerbaru Boolean? // hanya true atau null, jadi tiap dokumen hanya punya satu versi terbaru
+  namaAsli       String
+  lokasi         String      @unique // relatif terhadap STORAGE_DIR
+  mime           String
+  ukuran         Int
+  sha256         String      @db.Char(64)
+  status         StatusVersi
+  catatan        String?     @db.Text // alasan bila dikembalikan
+  penguploadId   String
+  createdAt      DateTime    @default(now())
+  diajukanPada   DateTime?
+  pemeriksaId    String?
+  diperiksaPada  DateTime?
+  dokumen        Dokumen     @relation(fields: [dokumenId], references: [id], onDelete: Cascade)
+  pengupload     User        @relation("Pengupload", fields: [penguploadId], references: [id], onDelete: Restrict)
+  pemeriksa      User?       @relation("Pemeriksa", fields: [pemeriksaId], references: [id], onDelete: Restrict)
+
+  @@unique([dokumenId, nomor])
+  @@unique([dokumenId, penandaTerbaru])
+  @@index([status, penandaTerbaru])
+  @@index([sha256])
+}
+
+/// Satu dokumen bisa dipakai beberapa kelas tanpa di-upload ulang.
+model DokumenKelas {
+  dokumenId String
+  kelasId   String
+  dokumen   Dokumen @relation(fields: [dokumenId], references: [id], onDelete: Cascade)
+  kelas     Kelas   @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+
+  @@id([dokumenId, kelasId])
+}
+
+/// Dosen lain yang tercantum di dokumen yang sama, misalnya satu surat tugas untuk beberapa dosen.
+model DokumenDosen {
+  dokumenId String
+  dosenId   String
+  dokumen   Dokumen @relation(fields: [dokumenId], references: [id], onDelete: Cascade)
+  dosen     Dosen   @relation(fields: [dosenId], references: [id], onDelete: Restrict)
+
+  @@id([dokumenId, dosenId])
+}
+
+model DokumenKriteria {
+  dokumenId     String
+  kriteriaNomor Int
+  dokumen       Dokumen            @relation(fields: [dokumenId], references: [id], onDelete: Cascade)
+  kriteria      KriteriaAkreditasi @relation(fields: [kriteriaNomor], references: [nomor], onDelete: Restrict)
+
+  @@id([dokumenId, kriteriaNomor])
+}
+
+// Penelitian dan PkM. Kolomnya mengikuti Tabel 27, 28, 32, dan 33 DKPS LAMDIK IAPSK 3.0
+
+enum JenisKegiatan {
+  PENELITIAN
+  PKM
+}
+
+enum SumberDana {
+  PERGURUAN_TINGGI
+  MANDIRI
+  DALAM_NEGERI
+  LUAR_NEGERI
+}
+
+enum StatusKegiatan {
+  DIUSULKAN
+  BERJALAN
+  SELESAI
+}
+
+model Kegiatan {
+  id          String             @id @default(cuid())
+  jenis       JenisKegiatan
+  judul       String             @db.VarChar(300)
+  tahunMulai  Int // 2026 berarti tahun akademik 2026/2027, tidak harus sudah ada di TahunAkademik
+  sumberDana  SumberDana
+  namaPendana String?
+  dana        BigInt             @default(0) // rupiah
+  status      StatusKegiatan
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  dosen       AnggotaDosen[]
+  mahasiswa   AnggotaMahasiswa[]
+  dokumen     DokumenKegiatan[]
+
+  @@index([jenis, tahunMulai])
+}
+
+model AnggotaDosen {
+  kegiatanId   String
+  dosenId      String
+  penandaKetua Boolean? // hanya true atau null, jadi tiap kegiatan hanya punya satu ketua
+  kegiatan     Kegiatan @relation(fields: [kegiatanId], references: [id], onDelete: Cascade)
+  dosen        Dosen    @relation(fields: [dosenId], references: [id], onDelete: Restrict)
+
+  @@id([kegiatanId, dosenId])
+  @@unique([kegiatanId, penandaKetua])
+}
+
+model AnggotaMahasiswa {
+  kegiatanId  String
+  mahasiswaId String
+  peran       String?   @db.VarChar(300) // judul kegiatan mahasiswanya, misalnya judul tugas akhir
+  kegiatan    Kegiatan  @relation(fields: [kegiatanId], references: [id], onDelete: Cascade)
+  mahasiswa   Mahasiswa @relation(fields: [mahasiswaId], references: [id], onDelete: Restrict)
+
+  @@id([kegiatanId, mahasiswaId])
+}
+
+model DokumenKegiatan {
+  dokumenId  String
+  kegiatanId String
+  dokumen    Dokumen  @relation(fields: [dokumenId], references: [id], onDelete: Cascade)
+  kegiatan   Kegiatan @relation(fields: [kegiatanId], references: [id], onDelete: Restrict)
+
+  @@id([dokumenId, kegiatanId])
+}
+
+// Tahap 3: layanan surat
+
+enum JalurSurat {
+  PRODI
+  FAKULTAS
+}
+
+enum StatusSurat {
+  DIAJUKAN
+  DIKEMBALIKAN
+  DISETUJUI
+  TERBIT
+  BATAL
+  DITARIK
+}
+
+enum SumberFileSurat {
+  SISTEM // hasil template, belum ditandatangani
+  BERTANDA_TANGAN
+}
+
+enum UlangNomor {
+  TAHUN
+  BULAN
+  TIDAK
+}
+
+model JenisSurat {
+  id             String          @id @default(cuid())
+  nama           String          @unique
+  kode           String          @unique @db.VarChar(20) // masuk ke nomor surat
+  jalur          JalurSurat
+  untukMahasiswa Boolean
+  untukDosen     Boolean
+  keterangan     String?         @db.VarChar(300)
+  aktif          Boolean         @default(true)
+  template       TemplateSurat[]
+  surat          Surat[]
+  arsip          ArsipSurat[]
+}
+
+/// Tempat surat disimpan otomatis setelah terbit. Paling banyak satu jenis dokumen per modul.
+model ArsipSurat {
+  jenisSuratId   String
+  jenisDokumenId String
+  jenisSurat     JenisSurat   @relation(fields: [jenisSuratId], references: [id], onDelete: Cascade)
+  jenisDokumen   JenisDokumen @relation(fields: [jenisDokumenId], references: [id], onDelete: Restrict)
+
+  @@id([jenisSuratId, jenisDokumenId])
+}
+
+/// Upload baru menjadi versi baru. Surat yang sudah disetujui tetap menunjuk versi yang dipakainya.
+model TemplateSurat {
+  id           String     @id @default(cuid())
+  jenisId      String
+  nomor        Int
+  namaAsli     String
+  lokasi       String     @unique
+  sha256       String     @db.Char(64)
+  isian        Json // DefinisiIsian[] di packages/shared
+  otomatis     Json // kode bawaan yang dipakai template
+  penguploadId String
+  createdAt    DateTime   @default(now())
+  jenis        JenisSurat @relation(fields: [jenisId], references: [id], onDelete: Restrict)
+  pengupload   User       @relation(fields: [penguploadId], references: [id], onDelete: Restrict)
+  surat        Surat[]
+
+  @@unique([jenisId, nomor])
+}
+
+model Surat {
+  id            String         @id @default(cuid())
+  jenisId       String
+  pemohonId     String
+  status        StatusSurat    @default(DIAJUKAN)
+  isian         Json // nilai yang diisi pemohon, per kode
+  catatan       String?        @db.Text // alasan dikembalikan atau dibatalkan
+  diajukanPada  DateTime       @default(now())
+  berubahPada   DateTime       @default(now()) // perubahan status terakhir
+  // Terisi saat disetujui, lalu tidak berubah lagi
+  templateId    String?
+  cetakan       Json? // seluruh isi surat saat disetujui, jadi file bisa dibuat ulang persis sama
+  kodeCek       String?        @unique @db.Char(20)
+  penyetujuId   String?
+  disetujuiPada DateTime?
+  terbitPada    DateTime?
+  nomorFakultas String?        @db.VarChar(100)
+  jenis         JenisSurat     @relation(fields: [jenisId], references: [id], onDelete: Restrict)
+  pemohon       User           @relation("Pemohon", fields: [pemohonId], references: [id], onDelete: Restrict)
+  penyetuju     User?          @relation("Penyetuju", fields: [penyetujuId], references: [id], onDelete: Restrict)
+  template      TemplateSurat? @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  nomor         NomorSurat?
+  untuk         SuratUntuk[]
+  file          FileSurat[]
+  arsip         Dokumen?
+
+  @@index([status, berubahPada])
+}
+
+/// Dosen dan mahasiswa yang namanya tercantum. Mereka ikut bisa membuka surat setelah terbit.
+model SuratUntuk {
+  suratId String
+  userId  String
+  surat   Surat  @relation(fields: [suratId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([suratId, userId])
+}
+
+model FileSurat {
+  id           String          @id @default(cuid())
+  suratId      String
+  sumber       SumberFileSurat
+  versi        Int
+  namaAsli     String
+  lokasi       String          @unique
+  mime         String
+  ukuran       Int
+  sha256       String          @db.Char(64)
+  penguploadId String? // kosong bila dibuat sistem
+  createdAt    DateTime        @default(now())
+  surat        Surat           @relation(fields: [suratId], references: [id], onDelete: Restrict)
+  pengupload   User?           @relation(fields: [penguploadId], references: [id], onDelete: Restrict)
+
+  @@unique([suratId, sumber, versi])
+}
+
+/// Buku nomor surat. Barisnya tidak pernah dihapus, termasuk untuk surat batal.
+model NomorSurat {
+  id          String    @id @default(cuid())
+  urutan      String    @db.VarChar(60) // kunci di UrutanNomor
+  urut        Int
+  nomor       String    @unique @db.VarChar(120)
+  kodeJenis   String    @db.VarChar(20)
+  tanggal     DateTime  @db.Date // tanggal di WIB
+  perihal     String    @db.VarChar(300)
+  tujuan      String?   @db.VarChar(250)
+  batalPada   DateTime?
+  alasanBatal String?   @db.VarChar(500)
+  suratId     String?   @unique // kosong bila suratnya dibuat di luar portal
+  surat       Surat?    @relation(fields: [suratId], references: [id], onDelete: Restrict)
+
+  @@unique([urutan, urut])
+  @@index([tanggal])
+}
+
+/// Penghitung per periode, dan per jenis bila urutannya dipisah.
+model UrutanNomor {
+  kunci    String @id @db.VarChar(60) // "2027", "2027-03", atau "2027|ST"
+  terakhir Int
+}
+
+/// Selalu satu baris. Barisnya dikunci selama nomor diambil, jadi penomoran selalu berurutan.
+model PengaturanNomor {
+  id         Int        @id
+  format     String     @db.VarChar(80)
+  kodeProdi  String     @db.VarChar(20)
+  ulang      UlangNomor
+  perJenis   Boolean
+  digit      Int
+  diaturPada DateTime? // kosong berarti masih format contoh dan surat belum bisa disetujui
+}
+
+model SuratMasuk {
+  id            String           @id @default(cuid())
+  tanggalTerima DateTime         @db.Date
+  asal          String           @db.VarChar(200)
+  nomor         String?          @db.VarChar(120) // tidak semua surat bernomor
+  tanggalSurat  DateTime?        @db.Date
+  perihal       String           @db.VarChar(300)
+  tindakLanjut  String?          @db.Text
+  selesaiPada   DateTime?
+  pencatatId    String
+  createdAt     DateTime         @default(now())
+  dihapusPada   DateTime? // terisi berarti di tempat sampah
+  dihapusOlehId String?
+  pencatat      User             @relation("Pencatat", fields: [pencatatId], references: [id], onDelete: Restrict)
+  dihapusOleh   User?            @relation("PembuangMasuk", fields: [dihapusOlehId], references: [id], onDelete: Restrict)
+  file          FileSuratMasuk[]
+
+  @@index([dihapusPada, tanggalTerima])
+}
+
+/// Upload ulang menjadi versi baru, versi lama tetap tersimpan.
+model FileSuratMasuk {
+  id           String     @id @default(cuid())
+  suratMasukId String
+  versi        Int
+  namaAsli     String
+  lokasi       String     @unique
+  mime         String
+  ukuran       Int
+  sha256       String     @db.Char(64)
+  penguploadId String
+  createdAt    DateTime   @default(now())
+  suratMasuk   SuratMasuk @relation(fields: [suratMasukId], references: [id], onDelete: Restrict)
+  pengupload   User       @relation(fields: [penguploadId], references: [id], onDelete: Restrict)
+
+  @@unique([suratMasukId, versi])
+  @@index([sha256])
+}
+
+// Tahap 4: website publik
+
+/// Halaman tetap di menu Profil. Barisnya dibuat migrasi; yang diubah kaprodi hanya isinya.
+model HalamanWebsite {
+  alamat     String          @id @db.VarChar(60) // bagian akhir URL
+  judul      String          @db.VarChar(100)
+  petunjuk   String          @db.VarChar(250) // untuk penulis, tidak tampil di website
+  urutan     Int
+  isi        Json? // yang sedang tampil
+  draf       Json? // hanya ada bila berbeda dari yang tampil
+  terbitPada DateTime?
+  diubahPada DateTime?
+  gambar     GambarHalaman[]
+}
+
+/// Sudah dikecilkan dan bersih dari data lokasi. Siapa yang boleh melihat ditentukan dari tempat pemakaiannya.
+model Gambar {
+  id              String          @id @default(cuid())
+  lokasi          String          @unique // relatif terhadap STORAGE_DIR
+  lokasiKecil     String          @unique
+  /// JPG 1200 x 630 untuk pratinjau link, karena tidak semua aplikasi membaca WebP
+  lokasiPratinjau String?         @unique
+  lebar           Int
+  tinggi          Int
+  penguploadId    String
+  createdAt       DateTime        @default(now())
+  pengupload      User            @relation(fields: [penguploadId], references: [id], onDelete: Restrict)
+  halaman         GambarHalaman[]
+  berita          GambarBerita[]
+  sampul          Berita[]
+  profil          ProfilPublik[]
+}
+
+model GambarHalaman {
+  halamanAlamat String         @db.VarChar(60)
+  gambarId      String
+  terbit        Boolean // false berarti baru dipakai di draf
+  halaman       HalamanWebsite @relation(fields: [halamanAlamat], references: [alamat], onDelete: Cascade)
+  gambar        Gambar         @relation(fields: [gambarId], references: [id], onDelete: Restrict)
+
+  @@id([halamanAlamat, gambarId])
+}
+
+/// Yang ditampilkan dosen tentang dirinya. Hanya dosen itu yang bisa menyalakan `tampil`.
+model ProfilPublik {
+  dosenId       String  @id
+  alamat        String  @unique @db.VarChar(120) // bagian akhir URL, tetap walaupun namanya berubah
+  tampil        Boolean @default(false)
+  disembunyikan Boolean @default(false) // oleh kaprodi
+  urutan        Int     @default(100)
+  bidang        String? @db.VarChar(200)
+  riwayat       String? @db.Text
+  sinta         String? @db.VarChar(500)
+  scholar       String? @db.VarChar(500)
+  orcid         String? @db.VarChar(60)
+  emailTampil   Boolean @default(false)
+  fotoId        String?
+  dosen         Dosen   @relation(fields: [dosenId], references: [id], onDelete: Restrict)
+  foto          Gambar? @relation(fields: [fotoId], references: [id], onDelete: Restrict)
+}
+
+/// Selalu satu baris, dibuat migrasi.
+model PengaturanWebsite {
+  id                 Int     @id
+  pengantar          String? @db.VarChar(250)
+  alamat             String? @db.VarChar(300)
+  email              String? @db.VarChar(190)
+  telepon            String? @db.VarChar(20)
+  jamLayanan         String? @db.VarChar(150)
+  peta               String? @db.VarChar(500)
+  instagram          String? @db.VarChar(500)
+  youtube            String? @db.VarChar(500)
+  tampilKurikulum    Boolean @default(false)
+  pengantarKurikulum String? @db.VarChar(500)
+  tampilDokumen      Boolean @default(false)
+  tampilKepuasan     Boolean @default(false)
+}
+
+enum StatusBerita {
+  DRAF
+  DIAJUKAN
+  DIKEMBALIKAN
+  TERBIT
+}
+
+model Berita {
+  id            String         @id @default(cuid())
+  alamat        String?        @unique @db.VarChar(120) // ditetapkan saat pertama terbit, lalu tidak berubah
+  judul         String         @db.VarChar(160)
+  ringkasan     String?        @db.VarChar(300)
+  isi           Json
+  sampulId      String?
+  sampulAlt     String?        @db.VarChar(250)
+  atasNamaProdi Boolean        @default(false)
+  status        StatusBerita   @default(DRAF)
+  catatan       String?        @db.Text // alasan dikembalikan
+  revisi        Int            @default(1) // naik setiap ada perubahan
+  penulisId     String
+  diajukanPada  DateTime?
+  terbitPada    DateTime? // pertama kali terbit
+  dihapusPada   DateTime?
+  dihapusOlehId String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  penulis       User           @relation("Penulis", fields: [penulisId], references: [id], onDelete: Restrict)
+  dihapusOleh   User?          @relation("PembuangBerita", fields: [dihapusOlehId], references: [id], onDelete: Restrict)
+  sampul        Gambar?        @relation(fields: [sampulId], references: [id], onDelete: Restrict)
+  gambar        GambarBerita[]
+
+  @@index([status, terbitPada])
+}
+
+/// Semua foto di sebuah berita, termasuk sampulnya
+model GambarBerita {
+  beritaId String
+  gambarId String
+  berita   Berita @relation(fields: [beritaId], references: [id], onDelete: Cascade)
+  gambar   Gambar @relation(fields: [gambarId], references: [id], onDelete: Restrict)
+
+  @@id([beritaId, gambarId])
+}
+
+/// Tanggal dan jam ditulis apa adanya menurut waktu Bandung, jadi tidak bergeser karena zona waktu server
+model Agenda {
+  id         String    @id @default(cuid())
+  judul      String    @db.VarChar(160)
+  tanggal    DateTime  @db.Date
+  sampai     DateTime? @db.Date
+  jamMulai   String?   @db.VarChar(5)
+  jamSelesai String?   @db.VarChar(5)
+  tempat     String?   @db.VarChar(160)
+  keterangan String?   @db.VarChar(1000)
+  tautan     String?   @db.VarChar(500)
+
+  @@index([tanggal])
+}
+
+/// Bukan pengganti KRS, hanya daftar siapa yang boleh menilai dosen di kelas itu.
+model PesertaKelas {
+  kelasId     String
+  mahasiswaId String
+  kelas       Kelas     @relation(fields: [kelasId], references: [id], onDelete: Cascade)
+  mahasiswa   Mahasiswa @relation(fields: [mahasiswaId], references: [id], onDelete: Restrict)
+
+  @@id([kelasId, mahasiswaId])
+}
+
+enum BagianKuesioner {
+  DOSEN
+  LAYANAN
+  FASILITAS
+}
+
+// Lima aspek Tabel 5 DKPS LAMDIK IAPSK 3.0
+enum AspekKepuasan {
+  KEANDALAN
+  DAYA_TANGGAP
+  KEPASTIAN
+  EMPATI
+  SARANA
+}
+
+/// Pertanyaan untuk periode berikutnya. Periode yang sudah dibuka memakai salinannya sendiri.
+model PertanyaanKuesioner {
+  id     String          @id @default(cuid())
+  bagian BagianKuesioner
+  aspek  AspekKepuasan
+  teks   String          @db.VarChar(250)
+  urutan Int
+}
+
+model PeriodeKuesioner {
+  id           String                 @id @default(cuid())
+  semesterId   String                 @unique
+  tutup        DateTime               @db.Date // masih bisa diisi sampai akhir hari ini, WIB
+  ditutupPada  DateTime? // ditutup kaprodi sebelum tanggalnya
+  hasilPada    DateTime? // setelah terisi, jawaban dan pesertanya tidak berubah lagi
+  pertanyaan   Json // salinan saat dibuka: [{ kode, bagian, aspek, teks }]
+  semester     Semester               @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  pengisian    PengisianKuesioner[]
+  jawaban      JawabanKuesioner[]
+  tindakLanjut TindakLanjutKepuasan[]
+}
+
+/// Hanya mencatat bahwa seseorang sudah mengisi. Sengaja tanpa waktu dan tanpa kaitan ke jawabannya:
+/// jangan menambah kolom yang bisa mempertemukan keduanya.
+model PengisianKuesioner {
+  periodeId   String
+  mahasiswaId String
+  kunci       String           @db.VarChar(100) // "LAYANAN", "FASILITAS", atau "DOSEN:<kelasId>:<dosenId>"
+  periode     PeriodeKuesioner @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  mahasiswa   Mahasiswa        @relation(fields: [mahasiswaId], references: [id], onDelete: Restrict)
+
+  @@id([periodeId, mahasiswaId, kunci])
+}
+
+/// Sengaja tanpa mahasiswa dan tanpa waktu. ID-nya acak, karena cuid berurutan menurut waktu pembuatan.
+model JawabanKuesioner {
+  id        String           @id @db.Char(36)
+  periodeId String
+  bagian    BagianKuesioner
+  kelasId   String?
+  dosenId   String?
+  nilai     Json // { kode: 1..4 }
+  komentar  String?          @db.VarChar(1000)
+  periode   PeriodeKuesioner @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  kelas     Kelas?           @relation(fields: [kelasId], references: [id], onDelete: Restrict)
+  dosen     Dosen?           @relation(fields: [dosenId], references: [id], onDelete: Restrict)
+}
+
+enum StatusRencana {
+  DIRENCANAKAN
+  BERJALAN
+  SELESAI
+}
+
+model TindakLanjutKepuasan {
+  periodeId       String
+  aspek           AspekKepuasan
+  rencana         String           @db.VarChar(600)
+  penanggungJawab String?          @db.VarChar(150)
+  status          StatusRencana    @default(DIRENCANAKAN)
+  pelaksanaan     String?          @db.VarChar(1000)
+  periode         PeriodeKuesioner @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+
+  @@id([periodeId, aspek])
+}
+
+// Tahap 5 Bagian B: bukti akreditasi
+
+/// Baris Tabel 29 DKPS, urutannya sama.
+enum MediaPublikasi {
+  JURNAL_NASIONAL
+  JURNAL_TERAKREDITASI
+  JURNAL_INTERNASIONAL
+  JURNAL_BEREPUTASI
+  SEMINAR_WILAYAH
+  SEMINAR_NASIONAL
+  SEMINAR_INTERNASIONAL
+  MEDIA_WILAYAH
+  MEDIA_NASIONAL
+  MEDIA_INTERNASIONAL
+}
+
+/// Yang ditentukan kaprodi. Kosong dan "ada bukti" dihitung dari dokumennya.
+enum PenilaianElemen {
+  CUKUP
+  BELUM_BERLAKU
+}
+
+model ElemenAkreditasi {
+  nomor         Int                @id
+  kriteriaNomor Int
+  nama          String             @db.VarChar(200)
+  bukti         String             @db.Text // ringkasan bukti yang diminta Buku 3
+  halaman       Int // nomor halaman tercetak di Buku 3
+  penilaian     PenilaianElemen?
+  dinilaiDari   Json? // bukti yang ada saat ditandai cukup
+  catatan       String?            @db.Text
+  kriteria      KriteriaAkreditasi @relation(fields: [kriteriaNomor], references: [nomor], onDelete: Restrict)
+  jenis         JenisElemen[]
+  dokumen       DokumenElemen[]
+}
+
+/// Dokumen jenis ini otomatis menjadi bukti elemennya.
+model JenisElemen {
+  jenisId     String
+  elemenNomor Int
+  jenis       JenisDokumen     @relation(fields: [jenisId], references: [id], onDelete: Cascade)
+  elemen      ElemenAkreditasi @relation(fields: [elemenNomor], references: [nomor], onDelete: Restrict)
+
+  @@id([jenisId, elemenNomor])
+}
+
+/// Kaitan tambahan yang dibuat kaprodi, di luar kaitan otomatis menurut jenisnya.
+model DokumenElemen {
+  dokumenId   String
+  elemenNomor Int
+  dokumen     Dokumen          @relation(fields: [dokumenId], references: [id], onDelete: Cascade)
+  elemen      ElemenAkreditasi @relation(fields: [elemenNomor], references: [nomor], onDelete: Restrict)
+
+  @@id([dokumenId, elemenNomor])
+}
+
+/// Selalu satu baris.
+model PengaturanAkreditasi {
+  id               Int       @id @default(1)
+  tanggalPengajuan DateTime? @db.Date
+  targetBukti      DateTime? @db.Date
+  tsMulai          Int? // kosong berarti memakai usulan dari tanggal pengajuan
 }

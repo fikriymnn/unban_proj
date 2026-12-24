@@ -18,7 +18,7 @@ export function DaftarPengguna() {
       [p.nama, p.email, p.mahasiswa?.nim, p.dosen?.nidn].some((t) => t?.toLowerCase().includes(kata)),
   );
   return (
-    <Halaman judul="Dosen dan mahasiswa" aksi={<Link to="baru" className="tombol tombol-terang">Tambah akun</Link>}>
+    <Halaman judul="Anggota" ket="Akun dosen, mahasiswa, dan admin" aksi={<Link to="baru" className="tombol tombol-terang">Tambah akun</Link>}>
       <div className="mb-5 flex flex-wrap gap-3">
         <input type="search" aria-label="Cari nama, email, NIM, atau NIDN" placeholder="Cari nama, email, NIM, atau NIDN"
           className="isian sm:w-80" value={cari} onChange={(e) => setCari(e.target.value)} />
@@ -35,7 +35,7 @@ export function DaftarPengguna() {
         <ul className="border-t border-garis">
           {hasil!.map((p) => (
             <li key={p.id} className="border-b border-garis">
-              <Link to={p.id} className="grid gap-x-6 px-2 py-3 hover:bg-kabut sm:grid-cols-[1fr_12rem_9rem] sm:items-center">
+              <Link to={p.id} className="-mx-2 grid gap-x-6 px-2 py-3 hover:bg-kabut sm:grid-cols-[1fr_12rem_9rem] sm:items-center">
                 <span className="min-w-0">
                   <span className="block font-semibold">{namaLengkap(p.nama, p.dosen)}</span>
                   <span className="block break-words text-redup">{p.mahasiswa ? `NIM ${p.mahasiswa.nim}` : p.email}</span>

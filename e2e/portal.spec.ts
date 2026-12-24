@@ -1,23 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { masuk, menu, orangLain, pasangAlamat, SANDI, tidakMeluber } from "./bantuan.ts";
 
-// Tiap uji memakai alamat sendiri, supaya tidak terkena pembatas percobaan masuk
-let ip = 0;
-test.beforeEach(({ context }, info) =>
-  context.setExtraHTTPHeaders({ "X-Forwarded-For": `10.${info.project.name === "ponsel" ? 2 : 1}.${info.workerIndex}.${++ip}` }));
-
-const SANDI = process.env.CONTOH_SANDI!;
-async function masuk(page: Page, email: string, sandi = SANDI) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(sandi);
-  await page.getByRole("button", { name: "Login" }).click();
-}
-const menu = async (page: Page) => {
-  const tombol = page.getByRole("button", { name: "Menu" });
-  if (await tombol.isVisible()) await tombol.click();
-};
-const tidakMeluber = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+pasangAlamat();
 
 test("mahasiswa hanya melihat ruangnya", async ({ page }) => {
   await masuk(page, "dimas@contoh.test");
@@ -25,7 +9,7 @@ test("mahasiswa hanya melihat ruangnya", async ({ page }) => {
   await tidakMeluber(page);
   await menu(page);
   await expect(page.getByRole("link", { name: "Profil saya" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Dosen dan mahasiswa" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Anggota" })).toHaveCount(0);
   await page.goto("/portal/admin/pengguna");
   await expect(page.getByRole("heading", { name: "Bagian ini bukan untuk akun Anda" })).toBeVisible();
   expect((await page.request.get("/api/v1/admin/pengguna")).status()).toBe(403);
@@ -79,7 +63,7 @@ test("akun baru: dibuat admin, aktivasi, lalu dinonaktifkan", async ({ page, bro
   await page.getByRole("button", { name: "Tambah akun" }).click();
   const tautan = await page.getByLabel("Link password").inputValue();
 
-  const lain = await (await browser.newContext()).newPage();
+  const lain = await orangLain(browser);
   await lain.goto(tautan);
   await lain.getByLabel("Password baru", { exact: true }).fill("sandi-akun-baru");
   await lain.getByLabel("Ulangi password baru").fill("sandi-akun-baru");
@@ -101,11 +85,31 @@ test("semua halaman admin muat di layar", async ({ page }) => {
   await masuk(page, "kaprodi@contoh.test");
   await expect(page).toHaveURL("/portal/admin");
   for (const [jalur, judul] of [
-    ["", "Dashboard"], ["/pengguna", "Dosen dan mahasiswa"], ["/pengguna/baru", "Tambah akun"],
-    ["/tahun-akademik", "Tahun akademik"], ["/riwayat", "Riwayat aktivitas"],
+    ["", "Dashboard"], ["/pengguna", "Anggota"], ["/pengguna/baru", "Tambah akun"],
+    ["/periksa", "Perlu diperiksa"], ["/arsip", "Arsip prodi"], ["/arsip/prodi", "Arsip prodi"],
+    ["/kegiatan", "Penelitian dan PkM"], ["/kegiatan/pkm", "Penelitian dan PkM"], ["/kegiatan/pkm/baru", "Tambah PkM"],
+    ["/pengaturan/jenis-dokumen/prodi", "Jenis dokumen"], ["/perkuliahan", "Perkuliahan"], ["/perkuliahan/mata-kuliah", "Perkuliahan"],
+    ["/pengaturan", "Pengaturan"], ["/pengaturan/tahun-akademik", "Tahun akademik"], ["/pengaturan/jenis-dokumen", "Jenis dokumen"],
+    ["/surat", "Persuratan"], ["/surat/baru", "Surat apa yang diperlukan?"], ["/surat/buku-nomor", "Persuratan"], ["/surat/masuk", "Persuratan"], ["/pengaturan/jenis-surat", "Jenis surat"], ["/pengaturan/nomor-surat", "Nomor surat"],
+    ["/website", "Website"], ["/website/berita", "Website"], ["/website/berita/baru", "Tulis berita"], ["/website/agenda", "Website"], ["/website/dosen", "Website"], ["/website/kurikulum", "Website"], ["/website/dokumen", "Website"], ["/website/kontak", "Website"], ["/website/halaman/sejarah", "Sejarah"],
+    ["/akreditasi/kuesioner", "Akreditasi"], ["/akreditasi/pertanyaan", "Akreditasi"], ["/akreditasi", "Akreditasi"], ["/akreditasi/bukti/32", "32. Pelaksanaan pembelajaran"], ["/akreditasi/ekspor", "Akreditasi"],
+    ["/pengaturan/sampah", "Tempat sampah"], ["/pengaturan/riwayat", "Riwayat aktivitas"],
   ]) {
     await page.goto(`/portal/admin${jalur}`);
     await expect(page.getByRole("heading", { name: judul, level: 1 })).toBeVisible();
     await tidakMeluber(page);
   }
+});
+
+test("pengunjung tidak ikut men-download kode portal", async ({ page }) => {
+  const js: string[] = [];
+  page.on("response", (r) => { if (r.url().endsWith(".js")) js.push(new URL(r.url()).pathname); });
+  await page.goto("/cek/tidakada");
+  await expect(page.getByRole("heading", { name: "Surat tidak ditemukan" })).toBeVisible();
+  expect(js.length).toBeGreaterThan(0);
+  expect(js.filter((x) => x.includes("portal"))).toEqual([]);
+  // Halaman portal yang dibuka langsung tetap mengenali tamu
+  await page.goto("/portal/admin/arsip");
+  await expect(page).toHaveURL(/\/login/);
+  expect(js.filter((x) => x.includes("portal"))).not.toEqual([]);
 });

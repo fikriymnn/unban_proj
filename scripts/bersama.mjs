@@ -1,19 +1,13 @@
 import { spawn } from "node:child_process";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
-export const TANDA = Buffer.from("PKIM1");
-export const PANJANG_IV = 12;
-export const PANJANG_TAG = 16;
+/** Semua cadangan memakai nama ini, supaya masa simpannya dihitung bersama walaupun nama servernya berubah. */
+export const HOST = "pkim";
 
 export function wajib(nama) {
   const nilai = process.env[nama];
-  if (!nilai || nilai === "GANTI") throw new Error(`${nama} belum diisi di .env`);
+  if (!nilai || nilai === "GANTI") throw new Error(`${nama} belum diisi`);
   return nilai;
-}
-export function kunci() {
-  const k = wajib("CADANGAN_KUNCI");
-  if (!/^[0-9a-f]{64}$/i.test(k)) throw new Error("CADANGAN_KUNCI harus 64 karakter hex (openssl rand -hex 32)");
-  return Buffer.from(k, "hex");
 }
 export function koneksi() {
   const u = new URL(wajib("DATABASE_URL"));
@@ -25,6 +19,36 @@ export function koneksi() {
   };
 }
 export const mariadb = (nama) => (process.env.MARIADB_BIN ? join(process.env.MARIADB_BIN, nama) : nama);
+
+/** Tempat cadangan: "lokal" di server ini, atau "luar" (penyimpanan S3, atau folder lain untuk uji). */
+export function gudang(tempat) {
+  const kunci = wajib("CADANGAN_KUNCI");
+  if (kunci.length < 32) throw new Error("CADANGAN_KUNCI minimal 32 karakter (openssl rand -hex 32)");
+  if (tempat === "luar" && !process.env.CADANGAN_LUAR) throw new Error("CADANGAN_LUAR belum diisi");
+  const repo = tempat === "luar" ? process.env.CADANGAN_LUAR : join(resolve(wajib("CADANGAN_DIR")), "restic");
+  const env = {
+    ...process.env,
+    RESTIC_REPOSITORY: repo,
+    RESTIC_PASSWORD: kunci,
+    RESTIC_FROM_PASSWORD: kunci,
+    ...(process.env.CADANGAN_LUAR_ID && { AWS_ACCESS_KEY_ID: process.env.CADANGAN_LUAR_ID, AWS_SECRET_ACCESS_KEY: wajib("CADANGAN_LUAR_RAHASIA") }),
+  };
+  return { repo, env };
+}
+
+/** Menjalankan restic dan mengembalikan keluarannya. Pesan gagalnya memakai kalimat terakhir restic. */
+export async function restic(env, argumen, { boleh = [] } = {}) {
+  const proses = spawn(process.env.RESTIC_BIN || "restic", argumen, { env, stdio: ["ignore", "pipe", "pipe"] });
+  let galat = "";
+  proses.stderr.setEncoding("utf8").on("data", (t) => (galat = (galat + t).slice(-4000)));
+  const keluar = new Promise((ok, gagal) => {
+    proses.once("error", (e) => gagal(e.code === "ENOENT" ? new Error("restic belum terpasang, atau RESTIC_BIN salah") : e));
+    proses.once("close", ok);
+  });
+  const [kode, isi] = await Promise.all([keluar, proses.stdout.setEncoding("utf8").toArray()]);
+  if (kode !== 0 && !boleh.includes(kode)) throw new Error(`restic ${argumen[0]} gagal (kode ${kode}): ${galat.trim().split("\n").at(-1) || "tanpa keterangan"}`);
+  return { kode, isi: isi.join("") };
+}
 
 /** Menjalankan program dan gagal bila kode keluarnya bukan 0. */
 export function jalankan(program, argumen, opsi = {}) {

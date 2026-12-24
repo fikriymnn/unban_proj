@@ -1,4 +1,4 @@
-import { skemaGantiSandi, skemaProfilSendiri } from "@pkim/shared";
+import { skemaGantiSandi, skemaProfilPublik, skemaProfilSendiri } from "@pkim/shared";
 import { APIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
 import { Router } from "express";
@@ -7,6 +7,7 @@ import { db } from "../../db.ts";
 import { GalatAplikasi } from "../../galat.ts";
 import { saya, ubahProfilSendiri } from "../../layanan/pengguna.ts";
 import { catat } from "../../layanan/riwayat.ts";
+import { profilPublikSaya, simpanProfilPublik } from "../../layanan/website.ts";
 
 export const ruteSaya = Router();
 
@@ -16,6 +17,13 @@ ruteSaya.get("/", async (_req, res) => {
 
 ruteSaya.patch("/profil", async (req, res) => {
   res.json(await ubahProfilSendiri(res.locals.pengguna.id, skemaProfilSendiri.parse(req.body)));
+});
+
+ruteSaya.get("/profil-publik", async (_req, res) => {
+  res.json(await profilPublikSaya(res.locals.pengguna));
+});
+ruteSaya.put("/profil-publik", async (req, res) => {
+  res.json(await simpanProfilPublik(res.locals.pengguna, skemaProfilPublik.parse(req.body)));
 });
 
 ruteSaya.post("/sandi", async (req, res) => {

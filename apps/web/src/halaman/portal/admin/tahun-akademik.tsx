@@ -3,8 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog, Formulir, GagalMemuat, Halaman, Isian, Memuat, useKabar } from "../../../komponen/dasar.tsx";
 import { api } from "../../../lib/api.ts";
+import { segarkanArsip } from "../../../lib/arsip.ts";
 import { klienData } from "../../../lib/data.ts";
-import { namaSemester, tanggal } from "../../../lib/format.ts";
+import { tanggal } from "../../../lib/format.ts";
+import { namaSemester } from "../../../lib/semester.ts";
+import { PENGATURAN } from "../../../lib/menu.ts";
 
 export function TahunAkademik() {
   const kabar = useKabar();
@@ -13,7 +16,7 @@ export function TahunAkademik() {
   const tutup = () => setDialog(null);
   const simpan = async (jalur: string, metode: string, isi: unknown, pesan: string) => {
     klienData.setQueryData(["tahun-akademik"], await api<TahunAkademikRinci[]>(jalur, metode, isi));
-    await klienData.invalidateQueries({ queryKey: ["saya"] });
+    await Promise.all([klienData.invalidateQueries({ queryKey: ["saya"] }), segarkanArsip()]);
     tutup();
     kabar(pesan);
   };
@@ -21,7 +24,7 @@ export function TahunAkademik() {
   const tahunBaru = (q.data?.[0]?.tahunMulai ?? new Date().getFullYear() - 1) + 1;
 
   return (
-    <Halaman judul="Tahun akademik" aksi={<button className="tombol tombol-terang" onClick={() => setDialog({ jenis: "baru" })}>Tambah tahun</button>}>
+    <Halaman judul="Tahun akademik" kembali={PENGATURAN} aksi={<button className="tombol tombol-terang" onClick={() => setDialog({ jenis: "baru" })}>Tambah tahun</button>}>
       {q.isPending ? <Memuat /> : q.isError ? <GagalMemuat galat={q.error} ulangi={() => void q.refetch()} /> : q.data.length === 0 ? (
         <p className="text-redup">Belum ada tahun akademik. Tambahkan tahun yang sedang berjalan, lalu aktifkan semesternya.</p>
       ) : q.data.map((t) => (

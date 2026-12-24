@@ -38,4 +38,29 @@
   .tombol-bahaya { @apply border border-bahaya bg-white text-bahaya hover:bg-bahaya hover:text-white; }
   .isian { @apply block min-h-11 w-full rounded-kotak border border-[#7f8ca3] bg-white px-3 py-2 aria-invalid:border-bahaya; }
   .tautan { @apply font-semibold text-biru underline underline-offset-4 hover:text-biru-tua; }
+
+  /* Isi berita dan halaman yang ditulis lewat editor */
+  .tulisan { @apply max-w-[40rem] text-[1.1875rem] leading-[1.65]; }
+  .tulisan > * + * { @apply mt-5; }
+  .tulisan h2 { @apply mt-10 text-[1.75rem]; }
+  .tulisan a { @apply font-semibold text-biru underline underline-offset-4 hover:text-biru-tua; }
+  .tulisan h3 { @apply mt-8 text-[1.3125rem] font-semibold; }
+  .tulisan figure { @apply my-9; }
+  .tulisan img { @apply h-auto w-full rounded-kotak; }
+  .tulisan figcaption { @apply mt-2 text-base text-redup; }
+  .tulisan ul { @apply list-disc space-y-1 pl-6; }
+  .tulisan ol { @apply list-decimal space-y-1 pl-6; }
+  .tulisan li::marker { @apply text-biru; }
+  .tulisan blockquote { @apply my-9 text-balance font-judul text-[1.75rem] leading-snug text-biru; }
+
+  /* Bidang menulis. Aturan ProseMirror yang diperlukan ditulis di sini, bukan disuntikkan editornya */
+  .editor-isi { @apply min-h-80 max-w-none px-5 py-5 whitespace-pre-wrap [overflow-wrap:break-word] outline-none sm:px-7; }
+  .editor-isi > * { @apply max-w-[40rem]; }
+  .editor-isi .ProseMirror-selectednode { @apply rounded-kotak outline-3 outline-offset-2 outline-biru; }
+  .editor-isi .ProseMirror-gapcursor { @apply pointer-events-none relative hidden h-0; }
+  .editor-isi .ProseMirror-gapcursor::after { @apply absolute block w-6 border-t-2 border-tinta; content: ""; }
+  .editor-isi.ProseMirror-focused .ProseMirror-gapcursor { @apply block; }
+
+  .tumbuh { animation: tumbuh 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 }
+@keyframes tumbuh { from { clip-path: inset(100% 0 0 0); transform: translateY(12%); } to { clip-path: inset(0 0 0 0); transform: none; } }

@@ -1,0 +1,186 @@
+# Rencana pemasangan di VPS
+
+Versi 25 Desember 2026. **Disetujui pada hari yang sama.** Bagian kode selesai di lokal. VPS belum diubah.
+
+Dokumen ini menggabungkan catatan VPS dari `TAHAP-1.md` sampai `TAHAP-5.md`. Bila isinya berbeda, yang berlaku dokumen ini.
+
+## Hasil akhirnya
+
+- Website dan portal terbuka lewat HTTPS dan bisa dipakai semua anggota prodi.
+- Cadangan terenkripsi dibuat otomatis, disalin ke luar VPS, dan sudah pernah dipulihkan.
+- Website lain di VPS yang sama tidak terganggu.
+- Setelah ketiganya terbukti, barulah dokumen asli di-upload.
+
+Target: selesai sebelum 15 Januari 2027, supaya kuesioner semester ganjil bisa diisi di portal. Bila terlambat, pakai versi kertas sesuai `TAHAP-5.md`.
+
+## Yang sudah dicoba
+
+Susunan rilisnya dicoba di Mac pada 25 Desember 2026, dalam mode produksi dengan database kosong:
+
+- Paket terpasang tanpa alat pengembangan. Ukurannya sekitar 540 MB.
+- Migrasi berjalan dari nol. Jenis dokumen, 65 elemen akreditasi, dan pertanyaan kuesioner langsung terisi.
+- Halaman depan, berita, halaman 404, dan `robots.txt` menjawab dengan benar, dan semuanya bertanda "jangan masuk Google".
+- Nama tabel di semua query yang ditulis langsung cocok huruf besar dan kecilnya. Di Mac perbedaan itu tidak terasa, tetapi di Linux membuat query gagal.
+
+Yang belum bisa dicoba dari Mac: LibreOffice di Linux, Nginx milik aaPanel, dan pemakaian RAM di VPS.
+
+## Pilihan teknis
+
+| Hal | Pilihan | Alasan |
+| --- | --- | --- |
+| Menjalankan API | Layanan systemd, bukan pengelola Node.js aaPanel | Bisa membatasi RAM API dan LibreOffice sekaligus (awalnya 700 MB), dan menyala lagi sendiri bila mati |
+| aaPanel | Tetap dipakai untuk website, sertifikat HTTPS, dan database | Sudah dipakai website lain di sana |
+| Pengguna sistem | `pkim`, tanpa login dan tanpa akses root | Bila API dibobol, website lain tidak ikut terbuka |
+| Database | Satu database dan satu pengguna baru, hanya dari dalam VPS | Terpisah dari aplikasi lain |
+| Build | Di GitHub Actions, lalu diambil VPS | VPS tidak terbebani, dan semua uji ikut berjalan di Linux |
+| Rilis | Satu folder per rilis. Yang aktif ditunjuk satu link | Kembali ke versi lama cukup memindahkan link |
+| Cadangan | restic, menggantikan skrip `cadangkan` | Hanya menyimpan bagian yang berubah. Skrip lama menyalin semua file setiap malam: arsip 3 GB memerlukan sekitar 42 GB |
+
+```
+/www/pkim/
+  rilis/20261228-100000/  kode dan hasil build, milik root
+  kini -> rilis/...       rilis yang aktif
+  data/                   file upload, izin 700
+  rahasia/                pengaturan dan kunci, hanya terbaca root
+  cadangan/               cadangan di VPS, tidak terbaca oleh API
+  status/                 waktu cadangan terakhir, untuk dashboard
+```
+
+## Alur rilis lewat GitHub
+
+1. Perubahan masuk ke cabang `main` di GitHub.
+2. GitHub Actions (`.github/workflows/rilis.yml`) menjalankan semua uji di Linux dengan MariaDB 10.11, membuat build, lalu menaruh hasilnya di cabang `rilis`. Bila ada uji yang gagal, cabang itu tidak berubah.
+3. Di VPS, `pkim perbarui` mengambil cabang `rilis` dan memasangnya.
+
+VPS mengambil dari GitHub memakai deploy key yang hanya bisa membaca repo ini. GitHub tidak menyimpan akses ke VPS. Pembaruan dijalankan dengan sengaja, tidak otomatis, karena bisa mengubah database.
+
+| Perintah di VPS | Gunanya |
+| --- | --- |
+| `pkim siapkan` | Menyiapkan pengguna, folder, program, dan pengaturan. Aman diulang |
+| `pkim perbarui` | Mencadangkan, memasang rilis terbaru, lalu memeriksa kesehatannya. Bila gagal, kembali sendiri ke rilis lama |
+| `pkim mundur` | Kembali ke rilis sebelumnya. Database tidak ikut mundur, jadi migrasi harus tetap cocok dengan rilis sebelumnya |
+| `pkim admin --nama "..." --email ...` | Membuat admin atau link password baru |
+| `pkim cadangkan` | Mencadangkan sekarang |
+| `pkim status` | Rilis, layanan, cadangan, dan RAM |
+
+Yang sudah selesai dan diuji di Mac: cadangan dan pemulihan dengan restic, peringatan cadangan di dashboard, konfigurasi systemd dan Nginx, serta skrip `pkim` dengan server tiruan. Konfigurasi systemd dan Nginx baru bisa diuji sungguhan di VPS.
+
+## Langkah di VPS
+
+Password dan kunci dibuat di VPS dan tidak perlu dikirim ke chat.
+
+### 1. Periksa keadaan VPS
+
+Perintah ini hanya membaca, dan bisa dijalankan sekarang:
+
+```bash
+. /etc/os-release; echo "$PRETTY_NAME"; uname -m; ldd --version | head -1; systemctl --version | head -1; timedatectl | grep "Time zone"; grep -c sse4_2 /proc/cpuinfo; ls /www/server/nodejs 2>/dev/null; nginx -v; free -h; df -h /
+```
+
+Yang diperlukan: Linux x86_64 dengan glibc 2.28 atau lebih baru untuk Node 24, dan systemd. Bila sistemnya terlalu lama, pemasangan berhenti di sini dan kita bahas pilihannya.
+
+### 2. Amankan yang sudah berjalan
+
+- Buat snapshot VPS dari penyedianya, dan cadangan database website lain lewat aaPanel.
+- Catat RAM dan daftar website yang berjalan sebagai pembanding.
+
+### 3. Siapkan tempatnya
+
+- Buat pengguna sistem, folder, dan database.
+- Pasang Node 24, LibreOffice Writer tanpa tampilan, huruf untuk surat, dan restic.
+- Times New Roman tidak tersedia bawaan di Linux. Liberation Serif punya lebar huruf yang sama, jadi susunan barisnya tetap. Template resmi tetap dibandingkan dengan aslinya di Word.
+- Buat `.env`. Simpan salinan kunci cadangan di luar VPS, karena tanpa kunci itu cadangan tidak bisa dibuka.
+
+### 4. Pasang rilis pertama
+
+- Jalankan migrasi dan nyalakan layanan. **Jangan** menjalankan `db:contoh` di VPS.
+- API hanya mendengarkan dari dalam VPS. Portnya tidak dibuka di firewall.
+
+### 5. Sambungkan domain
+
+- Arahkan `selmi.fztama.my.id` ke VPS dan pasang sertifikat HTTPS lewat aaPanel.
+- Atur Nginx:
+  - File hasil build disajikan Nginx. Alamat lain diteruskan ke API, supaya judul, pratinjau link, dan halaman 404-nya benar.
+  - Upload sampai 26 MB, tanpa ditulis dua kali ke disk.
+  - Download ZIP tidak ditampung di disk, dan batas waktunya dilonggarkan.
+  - Pengiriman kuesioner tidak dicatat di log akses.
+- `TAMPIL_DI_GOOGLE` tetap `tidak`.
+
+### 6. Nyalakan cadangan, lalu coba pulihkan
+
+- Jadwal: setiap malam pukul 01.30, dan setiap jam pada pukul 07.00–18.00. Cadangan per jam penting untuk buku nomor surat: nomor yang hilang bisa terpakai dua kali.
+- Masa simpan: 24 cadangan terakhir, lalu 14 harian, 8 mingguan, dan 12 bulanan.
+- Pemulihan dicoba **di Mac Anda dari salinan luar**, bukan di VPS, karena itulah keadaan bila VPS rusak.
+
+### 7. Ukur dan periksa
+
+| Yang diperiksa | Batas |
+| --- | --- |
+| RAM API saat upload 25 MB, foto 25 MB, surat PDF, dan ZIP 1 GB | Di bawah 700 MB, dan sisa RAM VPS minimal 1 GB |
+| Kenaikan RAM saat ZIP 1 GB | 50 MB. Di Mac 49 MB, jadi tipis |
+| Swap | Tidak terus dipakai saat `vmstat 1` |
+| Website lain | Semua tetap terbuka |
+| Login salah berulang kali | Dibatasi menurut alamat asli pengunjung, bukan alamat Nginx |
+| VPS dinyalakan ulang | Portal menyala sendiri |
+
+VPS dinyalakan ulang pada jam sepi, karena website lain ikut mati sebentar.
+
+### 8. Serahkan ke pengguna
+
+1. Buat akun kaprodi. Kaprodi mengisi tahun akademik, mata kuliah, dan kelas.
+2. Satu dosen dan satu mahasiswa mencoba dari ponselnya selama beberapa hari.
+3. Semua dosen dan mahasiswa mendapat link aktivasi. Mulai titik ini dokumen asli boleh di-upload.
+
+Akun dan isi contoh di Mac tidak dipindahkan.
+
+## Yang tetap menunggu
+
+- **Surat resmi** menunggu domain tetap, karena alamatnya tercetak permanen di QR, serta jawaban kampus di `TAHAP-3.md`.
+- **Tampil di Google** menunggu domain tetap dan isi asli.
+- **Pratinjau link di WhatsApp** bisa dicoba setelah langkah 5.
+
+## Risiko
+
+| Risiko | Penanganan |
+| --- | --- |
+| Website lain di VPS dibobol, lalu dokumen prodi ikut terbaca | Pengguna sistem terpisah, izin folder tertutup, `.env` hanya bisa dibaca API. Tidak menolong bila yang dibobol akses root atau aaPanel |
+| Orang yang menguasai VPS menghapus salinan luar | Salinan kedua di hard disk eksternal, sebulan sekali |
+| RAM habis | Batas 700 MB menghentikan API lebih dulu, bukan website lain, lalu API menyala lagi |
+| Pembaruan membuat portal rusak | Kembali ke rilis lama. Cadangan dibuat sebelum setiap migrasi |
+| Dokumen yang dihapus permanen masih ada di cadangan | Ikut hilang paling lama setelah 12 bulan. Pengguna perlu tahu |
+
+## Catatan tentang kuesioner
+
+Cadangan per jam memperjelas kapan sebuah jawaban masuk. Orang yang memegang kunci cadangan bisa membandingkan dua cadangan dan menebak jawaban siapa itu, apalagi mahasiswanya baru tiga. Batas ini sudah disebut di `TAHAP-5.md`, tetapi kunci cadangan sebaiknya dipegang orang yang tidak dinilai di kuesioner.
+
+## Selesai bila
+
+- Ketiga peran bisa login dari ponsel lewat domain dengan HTTPS.
+- Satu surat contoh menjadi PDF di VPS dengan tata letak yang sama seperti di Word.
+- Cadangan otomatis berhasil tiga malam berturut-turut dan ada di luar VPS.
+- Cadangan dari luar VPS berhasil dipulihkan di Mac, dan isinya cocok.
+- Cadangan yang sengaja digagalkan memunculkan peringatan di dashboard.
+- Kembali ke rilis lama pernah dicoba.
+- Semua batas di langkah 7 terpenuhi.
+
+## Perlu keputusan pemilik proyek
+
+Kolom usulan dipakai bila tidak ada perubahan.
+
+| Hal | Usulan |
+| --- | --- |
+| Alamat website | **Diputuskan 25 Desember 2026: `selmi.fztama.my.id`.** Diperlakukan sebagai alamat sementara sampai pemilik proyek menyatakan tetap. Pindah domain nanti cukup mengubah pengaturan, asal belum ada surat resmi |
+| Tempat salinan luar | Penyimpanan S3, misalnya Backblaze B2 atau Cloudflare R2. Biayanya perlu dicek saat mendaftar |
+| Pemilik akun penyimpanan | Akun atas nama prodi, bukan pribadi |
+| Yang menjalankan perintah di VPS | Anda, atau Claude lewat akses SSH yang Anda buatkan |
+| Jadwal cadangan | Setiap malam dan setiap jam kerja |
+
+Google Drive juga bisa dipakai dan mungkin gratis, tetapi izin aksesnya bisa habis setiap 7 hari bila aplikasinya di Google masih berstatus percobaan. Cadangan lalu berhenti sampai seseorang login lagi.
+
+Semua salinan sudah terenkripsi sebelum keluar dari VPS. Tetap tanyakan ke kampus apakah data mahasiswa boleh disimpan di layanan luar.
+
+## Sumber
+
+- [Node.js: perubahan dari versi 22 ke 24](https://nodejs.org/id/blog/migrations/v22-to-v24)
+- [restic: menghapus cadangan lama](https://restic.readthedocs.io/en/stable/060_forget.html)
+- [Forum rclone: izin Google Drive habis setiap 7 hari](https://forum.rclone.org/t/7-day-reconnect-of-google-drive-oauth/50148)
