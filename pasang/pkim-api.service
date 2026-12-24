@@ -1,0 +1,37 @@
+[Unit]
+Description=Portal Pendidikan Kimia (API)
+After=network-online.target mysqld.service mariadb.service
+Wants=network-online.target
+
+[Service]
+User=pkim
+Group=pkim
+WorkingDirectory=/www/pkim/kini/apps/api
+EnvironmentFile=/www/pkim/rahasia/api.env
+ExecStart=/www/pkim/alat/node/bin/node --max-old-space-size=192 --max-semi-space-size=4 dist/server.mjs
+Restart=always
+RestartSec=3
+# Upload yang sedang berjalan diberi waktu selesai
+TimeoutStopSec=30
+UMask=0077
+
+# Batas ini mencakup LibreOffice. Bila terlewati, yang dihentikan prosesnya sendiri, bukan website lain
+MemoryMax=700M
+OOMPolicy=continue
+TasksMax=200
+LimitCORE=0
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+ReadWritePaths=/www/pkim/data
+# Website lain, cadangan, dan rahasia tidak terbaca dari API
+InaccessiblePaths=-/www/wwwroot -/www/server -/www/backup -/www/pkim/cadangan -/www/pkim/rahasia
+
+[Install]
+WantedBy=multi-user.target
