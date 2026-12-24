@@ -1,6 +1,6 @@
 # Rencana pemasangan di VPS
 
-Versi 25 Desember 2026. **Disetujui pada hari yang sama.** **Terpasang 25 Desember 2026** di `https://selmi.fztama.my.id`, dengan deploy otomatis dari GitHub cadangan otomatis di VPS, dan salinannya di Backblaze B2. Database dan file upload berhasil dipulihkan di Mac dari B2 pada hari yang sama, jadi dokumen asli sudah boleh di-upload. PDF dibuat dalam 4 detik di VPS, dan API memakai 206 MB setelah upload 10 MB. Yang belum: menyalakan ulang VPS, membandingkan template surat resmi dengan aslinya di Word, dan mengukur ZIP besar.
+Versi 25 Desember 2026. **Disetujui pada hari yang sama.** **Terpasang 25 Desember 2026** di `https://selmi.fztama.my.id`, dengan deploy otomatis dari GitHub cadangan otomatis di VPS, dan salinannya di Backblaze B2. Database dan file upload berhasil dipulihkan di Mac dari B2 pada hari yang sama, jadi dokumen asli sudah boleh di-upload. PDF dibuat dalam 4 detik di VPS, dan API memakai 206 MB setelah upload 10 MB. Setelah VPS dinyalakan ulang pada 25 Desember 2026, portal, jadwal cadangan, dan RMS kembali sendiri; LKI perlu dinyalakan manual dari aaPanel. Yang belum: membandingkan template surat resmi dengan aslinya di Word, dan mengukur ZIP besar.
 
 Dokumen ini menggabungkan catatan VPS dari `TAHAP-1.md` sampai `TAHAP-5.md`. Bila isinya berbeda, yang berlaku dokumen ini.
 
