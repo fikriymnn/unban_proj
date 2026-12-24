@@ -33,6 +33,8 @@ utama(async () => {
     const siap = async (g, tambahan = []) => {
       // Kode 10: tempatnya belum pernah dipakai. Galat lain tidak boleh dianggap kosong
       if ((await restic(g.env, ["cat", "config"], { boleh: [10] })).kode === 10) await restic(g.env, ["init", ...tambahan]);
+      // Hanya membuang kunci basi dari proses yang terputus. Kunci yang masih dipakai tidak disentuh
+      else await restic(g.env, ["unlock"]);
     };
     const bersihkan = async (g) => {
       await restic(g.env, ["forget", "--host", HOST, "--group-by", "host", ...SIMPAN, "--prune", "--quiet"]);

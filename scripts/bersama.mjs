@@ -38,7 +38,8 @@ export function gudang(tempat) {
 
 /** Menjalankan restic dan mengembalikan keluarannya. Pesan gagalnya memakai kalimat terakhir restic. */
 export async function restic(env, argumen, { boleh = [] } = {}) {
-  const proses = spawn(process.env.RESTIC_BIN || "restic", argumen, { env, stdio: ["ignore", "pipe", "pipe"] });
+  // Cadangan dikunci sebentar selama dirapikan atau disalin. Ditunggu, bukan langsung gagal
+  const proses = spawn(process.env.RESTIC_BIN || "restic", ["--retry-lock", process.env.RESTIC_TUNGGU || "5m", ...argumen], { env, stdio: ["ignore", "pipe", "pipe"] });
   let galat = "";
   proses.stderr.setEncoding("utf8").on("data", (t) => (galat = (galat + t).slice(-4000)));
   const keluar = new Promise((ok, gagal) => {
@@ -46,6 +47,7 @@ export async function restic(env, argumen, { boleh = [] } = {}) {
     proses.once("close", ok);
   });
   const [kode, isi] = await Promise.all([keluar, proses.stdout.setEncoding("utf8").toArray()]);
+  if (kode === 11 && !boleh.includes(11)) throw new Error("Cadangan masih dipakai proses lain setelah ditunggu 5 menit. Coba lagi setengah jam lagi");
   if (kode !== 0 && !boleh.includes(kode)) throw new Error(`restic ${argumen[0]} gagal (kode ${kode}): ${galat.trim().split("\n").at(-1) || "tanpa keterangan"}`);
   return { kode, isi: isi.join("") };
 }

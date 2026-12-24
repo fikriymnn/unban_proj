@@ -19,7 +19,8 @@
     "db:contoh": "npm run db:contoh -w apps/api",
     "admin:buat": "npm run admin:buat -w apps/api --",
     "cadangkan": "node --env-file=apps/api/.env scripts/cadangkan.mjs",
-    "pulihkan": "node --env-file=apps/api/.env scripts/pulihkan.mjs"
+    "pulihkan": "node --env-file=apps/api/.env scripts/pulihkan.mjs",
+    "coba-pulih": "node --env-file=apps/api/.env --env-file=../unban_proj_data/cadangan-vps.env scripts/coba-pulih.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

@@ -1,6 +1,6 @@
 # Rencana pemasangan di VPS
 
-Versi 25 Desember 2026. **Disetujui pada hari yang sama.** Bagian kode selesai di lokal. VPS belum diubah.
+Versi 25 Desember 2026. **Disetujui pada hari yang sama.** **Terpasang 25 Desember 2026** di `https://selmi.fztama.my.id`, dengan deploy otomatis dari GitHub cadangan otomatis di VPS, dan salinannya di Backblaze B2. Database dan file upload berhasil dipulihkan di Mac dari B2 pada hari yang sama, jadi dokumen asli sudah boleh di-upload. PDF dibuat dalam 4 detik di VPS, dan API memakai 206 MB setelah upload 10 MB. Yang belum: menyalakan ulang VPS, membandingkan template surat resmi dengan aslinya di Word, dan mengukur ZIP besar.
 
 Dokumen ini menggabungkan catatan VPS dari `TAHAP-1.md` sampai `TAHAP-5.md`. Bila isinya berbeda, yang berlaku dokumen ini.
 
@@ -127,6 +127,7 @@ Yang diperlukan: Linux x86_64 dengan glibc 2.28 atau lebih baru untuk Node 24, d
 
 - Jadwal: setiap malam pukul 01.30, dan setiap jam pada pukul 07.00–18.00. Cadangan per jam penting untuk buku nomor surat: nomor yang hilang bisa terpakai dua kali.
 - Masa simpan: 24 cadangan terakhir, lalu 14 harian, 8 mingguan, dan 12 bulanan.
+- Latihan pemulihan: `npm run coba-pulih` di Mac, dengan kunci di `../unban_proj_data/cadangan-vps.env` (di luar repo). Ulangi setiap tiga bulan.
 - Pemulihan dicoba **di Mac Anda dari salinan luar**, bukan di VPS, karena itulah keadaan bila VPS rusak.
 
 ### 7. Ukur dan periksa
@@ -187,7 +188,7 @@ Kolom usulan dipakai bila tidak ada perubahan.
 | Hal | Usulan |
 | --- | --- |
 | Alamat website | **Diputuskan 25 Desember 2026: `selmi.fztama.my.id`.** Diperlakukan sebagai alamat sementara sampai pemilik proyek menyatakan tetap. Pindah domain nanti cukup mengubah pengaturan, asal belum ada surat resmi |
-| Tempat salinan luar | Penyimpanan S3, misalnya Backblaze B2 atau Cloudflare R2. Biayanya perlu dicek saat mendaftar |
+| Tempat salinan luar | **Diputuskan 25 Desember 2026: Backblaze B2.** 10 GB pertama gratis, selebihnya $6,95 per TB per bulan |
 | Pemilik akun penyimpanan | Akun atas nama prodi, bukan pribadi |
 | Yang menjalankan perintah di VPS | Anda, atau Claude lewat akses SSH yang Anda buatkan |
 | Jadwal cadangan | Setiap malam dan setiap jam kerja |

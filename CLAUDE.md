@@ -6,7 +6,7 @@ Rencana lengkap: `docs/PLANNING.md`. Rencana teknis Tahap 1: `docs/TAHAP-1.md`. 
 ## Status
 
 Tahap 1 langkah 1–6 selesai di lokal (login, hak akses, kelola akun, profil, tahun akademik, riwayat, skrip cadangan).
-Pemasangan di VPS dan cadangan malam ditunda atas permintaan pemilik proyek (24 Desember 2026). Wajib selesai sebelum ada dokumen asli yang diupload. Rencananya di `docs/VPS.md`, disetujui 25 Desember 2026. Bagian kodenya selesai di lokal, VPS belum dipasang.
+Pemasangan di VPS, cadangan malam, dan salinannya di luar VPS wajib selesai sebelum ada dokumen asli yang diupload. Rencananya di `docs/VPS.md`, disetujui 25 Desember 2026. Terpasang di `https://selmi.fztama.my.id` sejak 25 Desember 2026. Cadangan tersalin ke Backblaze B2, dan database beserta filenya sudah berhasil dipulihkan di Mac. Yang belum: menyalakan ulang VPS, template surat resmi, dan pengukuran ZIP besar.
 Tahap 2 selesai di lokal: arsip perkuliahan, penelitian, PkM, dokumen dosen, dan dokumen prodi. Rincian dan keputusannya di `docs/TAHAP-2.md`.
 Tahap 3 (layanan surat) disetujui 24 Desember 2026, rencana dan keputusannya di `docs/TAHAP-3.md`. Bagian A dan B selesai di lokal: pengajuan sampai surat terbit, cek keaslian, buku nomor, surat masuk, dan surat tugas ke arsip. Surat bernomor resmi menunggu VPS dan jawaban kampus. Rencana Tahap 4 (website publik) disetujui 24 Desember 2026, ada di `docs/TAHAP-4.md`. Bagian A dan B selesai di lokal: website, profil dosen, kurikulum, dokumen publik, berita, agenda, pratinjau link, dan peta situs. Isi asli dan pratinjau di WhatsApp menunggu VPS.
 Tahap 5 (akreditasi dan evaluasi) disetujui 24 Desember 2026, rencana dan keputusannya di `docs/TAHAP-5.md`. Bagian A dan B selesai di lokal: peserta kelas, kuesioner, rekap, tindak lanjut, halaman kepuasan di website, peta bukti 65 elemen, ZIP, dan Excel DKPS. Rekap Excel belum dicoba di Excel dan Google Sheets, dan kuesioner sungguhan menunggu VPS.
@@ -26,6 +26,7 @@ Satu tahap selesai bila memenuhi kolom "Selesai bila". Perbarui bagian ini setia
 - `npm run db:migrasi`, `npm run db:contoh`, `npm run admin:buat -- --nama "..." --email ...`
 - PDF surat dibuat LibreOffice lewat `SOFFICE_BIN` di `apps/api/.env`. Bila kosong, surat hanya tersedia dalam Word dan uji PDF dilewati
 - `npm run cadangkan`, `npm run pulihkan -- --database <kosong> --folder <kosong> [--dari luar]` (memakai restic)
+- `npm run coba-pulih`: latihan memulihkan cadangan VPS dari Backblaze B2 di Mac, lalu menghapusnya lagi
 - Deploy: push ke `main` → GitHub Actions menguji dan menaruh build di cabang `rilis` → SSH ke VPS → `pkim perbarui`. Skrip dan konfigurasi server ada di `pasang/`. VPS dipakai bersama RMS dan LKI, jangan sentuh milik mereka
 
 ## Pola kode
